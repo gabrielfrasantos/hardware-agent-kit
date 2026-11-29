@@ -40,7 +40,7 @@ The class name tells what sizes the net. Put the name on a **net-class directive
 - **Vias:** a 0.3 mm via with JLCPCB's 18 µm average plating carries about 1.4 A at ΔT 10 °C. *(Derived from the same fit: wall area π·d·t.)*
   - Budget 1 A per via for margin: at least I/1 A vias at each layer change (`power-pcb-layout` §3.5).
   - `size` prints the count. IPC-2152 Appendix A gives more data on vias.
-- IPC-2152 itself gives only charts; this skill uses the fit because it is computable and citable. It does not compare the two at these currents. Verify critical power nets against IPC-2152 or a thermal simulation.
+- IPC-2152 itself gives only charts; this skill uses the fit because it is computable and citable. No comparison of the fit with IPC-2152's chart at these currents has been made. Verify critical power nets against IPC-2152 or a thermal simulation.
 - **Clearance by voltage** (`_<V>V`): the larger of IPC-2221C Table 6-1 columns B2 and A7.
   - B2: external conductors, uncoated, up to 3050 m.
   - A7: external component leads and terminations, uncoated (A6 in rev B).
@@ -122,4 +122,4 @@ Exit status 1 when a hard gate fails. `--gate NAME=LIMIT` overrides a limit. Wri
 - [IPC-2152] IPC-2152, *Standard for Determining Current-Carrying Capacity in Printed Board Design* (2009): Fig. 5-1, one chart for internal and external conductors; Appendix A, vias. Contents: https://www.electronics.org/TOC/IPC-2152.pdf
 - JLCPCB, *PCB Manufacturing Capabilities*: 18 µm average hole plating. https://jlcpcb.com/capabilities/PCB-capabilities
 - KiCad 10: net-class directive labels resolve to `netclass_assignments` in the `.kicad_pro` (read from a KiCad 10 motor-driver project, 2026-11-20).
-- D9 and D21 in `docs/design.md`.
+- D9 and D21 in the kit's `docs/design.md`.

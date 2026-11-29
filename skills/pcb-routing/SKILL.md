@@ -97,4 +97,4 @@ Freerouting 2.5.0, all nets but none hand-routed (a stress test, not the workflo
 
 - Freerouting 2.5.0 (GPL-3.0): command line `-de board.dsn -do board.ses -mp N`, `--gui.enabled=false`. `snap_angle` is read by its Specctra parser (`app/freerouting/io/specctra/parser/Structure`). Maven Central `app.freerouting:freerouting`.
 - Specctra DSN as KiCad 10.0.8 writes it (`pcbnew.ExportSpecctraDSN`): structure, placement, library, network and wiring. It is the reference for `route.py dsn`.
-- D17 and D22 in `docs/design.md`.
+- D17 and D22 in the kit's `docs/design.md`.

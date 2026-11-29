@@ -38,7 +38,7 @@ The user places and locks the main parts and draws the outline. You set the rule
    ```
    - `apply` reads the copper layers from the board.
    - It ends with `loads OK` only after KiCad has actually parsed the rules file (§4).
-   - It turns teardrops on, except on nets of the `DIFF_*` and `RF_*` classes: teardrops shift a matched line's impedance (§2.1). `--teardrop-exclude 'RF|ANT'` adds nets by name.
+   - It turns teardrops on, except on nets of the `DIFF_*` and `RF_*` classes: teardrops shift a matched line's impedance (§2.1). `--teardrop-classes` changes the list. `--teardrop-exclude 'RF|ANT'` adds nets by name.
    - It records the layer roles. Use `--stackup SIG,GND,PWR,SIG` when the board does not follow the template (§3.2).
    - **User:** in KiCad, run *Edit → Edit Teardrops*, apply to all, and save. `apply` sets KiCad's per-pad and per-via teardrop flags; KiCad draws the teardrops. `check` confirms they exist.
 3. **You:** route in phases: power first, then sensitive analog, then digital. Follow the domain skill (`power-pcb-layout`, `interface-layout`, `high-speed-digital-layout`, `rf-layout`).
@@ -122,7 +122,7 @@ The report lists:
 
 Exit status is 1 when a hard gate fails.
 
-Copper gates (§2.4) are in the same table.
+The copper gates and their kinds (hard or soft) are in the §2.4 table. `check` applies them the same way.
 
 The two diagonal gates are calibrated on the owner's boards, which predate the instruction. A motor driver is 30.5 % diagonal, with 180 diagonals over 2 mm. A robot controller is 34.3 %, with 137 (2026-11-20). Expect warnings on escapes from rotated or fine-pitch parts and on copied vendor blocks (`reference-block`). Fix the rest.
 

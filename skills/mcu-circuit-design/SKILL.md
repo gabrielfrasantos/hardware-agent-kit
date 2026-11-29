@@ -61,7 +61,7 @@ For other families, search the vendor site for the family name plus one of these
 - Put one ceramic of approximately 100 nF (X5R/X7R) at each supply pin, as near as possible.
 - Add bulk capacitance per package.
 - Put the capacitors on the same side as the MCU where possible.
-- Where the datasheet gives a distance, use it. Example: Microchip allows a maximum of 6 mm (0.25 in) of trace when the capacitor connects to the pin through a via [MCHP-DEC].
+- Where the datasheet gives a value, use it. Example: Microchip allows a maximum of 6 mm (0.25 in) of trace when the capacitor connects to the pin through a via [MCHP-DEC].
 - Give the analog supply and the reference their own filtered decoupling.
 - Give internal core-regulator pins *exactly* the capacitance and ESR that the datasheet specifies.
 
@@ -89,7 +89,7 @@ For other families, search the vendor site for the family name plus one of these
 
 **Generic rule.**
 1. Find the reset pin type. It is a plain input or a **bidirectional open-drain**. The MCU pulls an open-drain reset low on internal resets (POR, watchdog, faults).
-2. Never drive the reset pin with a push-pull output.
+2. Never drive an open-drain reset pin with a push-pull output.
 3. Add only the parts that the vendor recommends. Some families need a capacitor; others do not.
 4. Connect reset to the debug header.
 5. Find the **boot-selection mechanism**: a pin sampled at reset, option bytes or fuses.
@@ -119,7 +119,7 @@ For other families, search the vendor site for the family name plus one of these
   | TI TM4C, AVR | Boot behaviour is set by registers or fuses. See the datasheet or reference manual. |
 
 - **Brown-out.**
-  - Many parts have an internal BOR, so an external supervisor is not necessary [AN1709].
+  - Many parts have an internal BOR. On those parts, the internal BOR replaces an external supervisor [AN1709].
   - Check if you can disable the BOR of your part. You cannot disable the G4 BOR [AN5093].
   - F4 uses PDR_ON with an external supervisor [AN4488].
 

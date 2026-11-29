@@ -121,7 +121,7 @@ Companion skills:
 - **Buck input:** recommended VIN maximum ≥ $V_{abs}$. Absolute maximum ≥ $V_C$ (§3).
   - A regulator that meets only the nominal bus fails at the first clamp event.
 - **Inductor:** start with a ripple of 20–40 % of the maximum output current [SLVA477].
-  - The converter's datasheet can ask for a different value. Some converters need a minimum ripple for slope compensation.
+  - If the converter's datasheet gives a different ripple, use the datasheet value. Some converters need a minimum ripple for slope compensation.
   - Check $I_{sat}$ ≥ the peak. State what a hard short does.
 - **Capacitors:** use the **effective** capacitance at the DC bias, not the nominal.
   - Compare it with the datasheet's minimum for loop stability.

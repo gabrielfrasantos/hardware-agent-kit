@@ -108,7 +108,7 @@ simulation/
    1. Change values in `PROPOSED`.
    2. Run the full corner matrix and the transients again.
    3. Confirm that no other check got worse.
-   4. Use the fewest changes. Keep standard E-series values, and C0G/thin-film parts where they matter.
+   4. Prefer the fewest changes. Keep standard E-series values, and C0G/thin-film parts where they matter.
 10. **Report** (§6).
 
 ## 4. ngspice practicalities
@@ -175,7 +175,7 @@ Section numbers refer to the ngspice User's Manual (v45/v46). The current releas
 
 - **Integrator wind-up hides in steady state.** An error amplifier that is not in control (e.g. the CC amp while in CV) sits at its rail. A mode change then takes its full recovery time. Simulate the hand-over, not only each mode alone.
 - **Capacitors on sensitive nodes can create new loops.** A capacitor on the inverting input can make the op amp's local feedback ring. The main loop can still be stable. In transients, monitor the op-amp output node, not only the regulated output.
-- **Ideal sources hide interactions.** A result can depend on the output impedance or response time of the upstream converter (e.g. a short with a tracking pre-regulator). Then model it at least to first order, or state the result as an optimistic bound.
+- **Ideal sources hide interactions.** If a result depends on the output impedance or response time of the upstream converter (e.g. a short with a tracking pre-regulator), model it at least to first order, or state the result as an optimistic bound.
 - **Slew-limited amplifiers dominate fast events.** Sense and range amplifiers often slew at under 1 V/µs. For timing questions, use the real model, never an ideal gain block.
 - **Over-tight tolerances aren't free.** If the margins depend on a 1 % capacitor, make that a corner. Do not assume it.
 
