@@ -18,7 +18,7 @@ python3 evals/run.py <board-repo>/evals                              # everythin
 ```
 
 A placement run costs real money and can take up to an hour (`max_budget_usd` and `timeout_min` in each case).
-Run it by hand, not in CI. Work directories go to `<board-repo>/evals/work/` (gitignore it there); summaries to
+Run it by hand, not in CI. Work directories go outside the board repo (`--work`, default `<tmp>/hardware-agent-kit-evals/<board repo>/`), so no CLAUDE.md or AGENTS.md of the board leaks into a run; summaries to
 `<board-repo>/evals/results/`.
 
 ## KiCad 10 validation (docs/design.md §9, Phase B)
