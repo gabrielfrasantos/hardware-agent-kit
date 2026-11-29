@@ -5,7 +5,7 @@ description: Autoroute the non-critical nets of a KiCad 10 board with Freeroutin
 
 # PCB routing with Freerouting (KiCad 10+)
 
-Use this skill after placement (`pcb-placement`) and after the critical nets are routed, to route the rest. The router knows clearances, widths and vias. It doesn't know the design intent:
+Use this skill after placement (`pcb-placement`) and after the critical nets are routed, to route the rest. The router knows clearances, widths and vias. It does not know the design intent:
 - hot loops;
 - Kelvin sense pairs;
 - impedance;
@@ -15,7 +15,7 @@ Use this skill after placement (`pcb-placement`) and after the critical nets are
 So it never gets those nets (D17: the owner routes the critical ones; the router does the rest).
 
 The script is `scripts/route.py`. It shares the board parser of `pcb-design-rules` (`../pcb-design-rules/scripts`), so sync the `core` bundle. It needs `shapely`, Java and the Freerouting jar:
-- **Freerouting:** 2.5.0, GPL-3.0. It runs as a separate program and isn't part of this kit.
+- **Freerouting:** 2.5.0, GPL-3.0. It is a separate program, not part of this kit.
 - **Java:** 2.5.0 needs Java 25.
 - **Getting the jar:** `route.py fetch` downloads it from Maven Central and checks its SHA-1.
 
@@ -30,7 +30,7 @@ The script is `scripts/route.py`. It shares the board parser of `pcb-design-rule
 - **existing tracks and vias** as fixed (`protect`) wiring, so the router routes around them and never moves them;
 - **`snap_angle fortyfive_degree`**: traces stay on 0°, 45° and 90° directions.
 
-Front-side footprints only for now: a footprint on the back stops `dsn` with an error.
+Only front-side footprints for now: a footprint on the back stops `dsn` with an error.
 
 ## 2. Workflow
 
@@ -79,7 +79,7 @@ Freerouting 2.5.0, all nets but none hand-routed (a stress test, not the workflo
   - KiCad 10.0.8 DRC: 0 shorts, 0 clearance violations, 0 parity errors;
   - every class's width held (`netclasses.py check`).
 - **Not the house style:**
-  - 28 mid-track junctions and 22 right-angle corners, most of them at pads, at vias or between widths. Only 6 corners were plain bends, and `import` chamfered those;
+  - 28 mid-track junctions and 22 right-angle corners, most at pads, at vias or between widths. Only 6 corners were plain bends, and `import` chamfered those;
   - 15 jogs, 2 acute corners;
   - 133 vias without teardrops: fixed by re-running `pcb_rules.py apply`;
   - 2 ground-plane splits from via clearances: plane stitching and via placement still need a person.
@@ -88,13 +88,13 @@ Freerouting 2.5.0, all nets but none hand-routed (a stress test, not the workflo
 
 ## 4. Pitfalls
 
-- **The router routes what it's given.** A power net left in the DSN becomes a minimum-width track if its class has no width set. Put the classes in place first (`pcb-copper` `apply`), and skip what must be copper pours.
-- **Planes need fills.** A pour becomes a plane in the DSN from its outline. After import, refill the zones (`pcb_rules.py check` does it on a copy; *Edit → Fill All Zones* in KiCad), or the planes' connections show as unconnected.
+- **The router routes what it gets.** A power net left in the DSN becomes a minimum-width track if its class has no width set. Put the classes in place first (`pcb-copper` `apply`), and skip what must be copper pours.
+- **Planes need fills.** A pour becomes a plane in the DSN from its outline. After import, refill the zones (`pcb_rules.py check` does it on a copy; *Edit → Fill All Zones* in KiCad). Otherwise, the planes' connections show as unconnected.
 - **Freerouting 2.5.0 needs Java 25.** Older Java fails with `UnsupportedClassVersionError`.
-- **Back-side footprints** aren't exported yet.
+- **Back-side footprints** are not exported yet.
 
 ## 5. References
 
 - Freerouting 2.5.0 (GPL-3.0): command line `-de board.dsn -do board.ses -mp N`, `--gui.enabled=false`. `snap_angle` is read by its Specctra parser (`app/freerouting/io/specctra/parser/Structure`). Maven Central `app.freerouting:freerouting`.
-- Specctra DSN as KiCad 10.0.8 writes it (`pcbnew.ExportSpecctraDSN`): structure, placement, library, network and wiring. It was used as the reference for `route.py dsn`.
+- Specctra DSN as KiCad 10.0.8 writes it (`pcbnew.ExportSpecctraDSN`): structure, placement, library, network and wiring. It is the reference for `route.py dsn`.
 - D17 and D22 in `docs/design.md`.
