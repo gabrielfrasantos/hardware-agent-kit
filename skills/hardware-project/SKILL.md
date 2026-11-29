@@ -101,7 +101,7 @@ These scripts replace per-repo copies. They find the repo root and the board thr
 
 ## 6. Checklist
 
-- [ ] Repo scaffolded; KiCad project created; `.claude/settings.json` committed.
+- [ ] Kit synced; repo scaffolded; KiCad project created; `.claude/`, `.github/agents/`, `AGENTS.md`, `CLAUDE.md` and `.hardware-agent-kit.json` committed.
 - [ ] Every gate: `trace.py` passes; superseded citations fixed; `PROJECT_CONTEXT.md` updated; sign-off recorded in `docs/plan.md`.
 - [ ] Before a review: `export_review.py` run after the last board edit; the design guide's go/no-go list current.
 - [ ] Before an order:
@@ -116,5 +116,5 @@ These scripts replace per-repo copies. They find the repo root and the board thr
 ## 7. References
 
 - Project pattern: plan, decisions, requirements traced to firmware, reviewer agents, export scripts. Source: three real board repos (a power supply, a three-phase motor driver, a robot controller).
-- docs/design.md D12, D27.
+- The kit's `docs/design.md` D12, D27.
 - Not run in this skill's build environment (no KiCad 10, no network): the kicad-cli exports, the JLC stock lookup and the datasheet fetch. Their logic is unchanged from the board repos where they ran.

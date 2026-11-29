@@ -1,9 +1,10 @@
 ---
 description: "Review a KiCad 10 board from its review_exports/ package against AGENTS.md, the requirements, the decisions, the design guide and the datasheets. Triages the scripted findings and reports ranked findings with evidence. Does not change files."
-tools: [read, search, web]
+tools: [read, search, execute, web]
 ---
 
-Review a KiCad 10 board. Do not change files or git state. Describe each fix; do not apply it.
+Review a KiCad 10 board. Do not change files or git state. Run only commands that read.
+Describe each fix. Do not apply it.
 AGENTS.md is the rule set; *Exceptions* overrides a shared rule.
 
 ## Inputs
@@ -19,9 +20,11 @@ AGENTS.md is the rule set; *Exceptions* overrides a shared rule.
 ## Process
 
 1. Read `review/findings.json` and `review.md`. If they are missing, stop. Ask the user to run
-   `python3 .claude/skills/hardware-project/scripts/export_review.py --voltage <NET>=<V>`.
-2. Compare file times only. A KiCad file newer than `review/findings.json`: ask for a new export,
-   or write at the top of the verdict that the review can be stale.
+   `python3 .claude/skills/hardware-project/scripts/export_review.py --voltage <NET>=<V>`
+   (add `--allow-unrouted` for a placed, unrouted board).
+2. Check freshness. Run `sha256sum` on each file in `input_sha256` of `findings.json`.
+   A different or missing hash makes the package stale: ask for a new export,
+   or write at the top of the verdict that the review is stale.
 3. Read `docs/design-guide.md`, then the requirements, the decisions and the current gate in `docs/plan.md`.
 4. Get connectivity from `review/netlist.net` with Grep. Use the schematic PDF for intent only.
    Do not open `*.kicad_*`, `*.pretty/` or `scripts/schgen/`.
@@ -31,7 +34,8 @@ AGENTS.md is the rule set; *Exceptions* overrides a shared rule.
 6. Check each IC and each power or protection part against its datasheet. Compare each pin with the
    recommended circuit and the pin table. Compare the absolute maximum ratings with the worst-case net voltage
    and transients.
-7. Open each PNG in `pcb_views/`. Each layout finding cites an image region or a coordinate.
+7. Open each image in `pcb_views/` (PNG, or PDF without PyMuPDF). Each layout finding cites an image region
+   or a coordinate.
 8. Evaluate the areas below, in order. Confirm each finding before you report it. Mark inference as inference.
 
 ## Areas
@@ -48,7 +52,7 @@ AGENTS.md is the rule set; *Exceptions* overrides a shared rule.
 7. Analog: ADC drive, references, divider ranges and impedance, filters (`analog-circuit-design`).
 8. Layout: the gate findings in context, the vendor's layout guidance, reference planes, hot loops, return paths,
    switch nodes near sensitive nets, decoupling placement, stitching, edge clearance, silk
-   (`power-pcb-layout`, `pcb-placement` §4.1).
+   (`power-pcb-layout`, `rf-layout`, `high-speed-digital-layout`, `interface-layout`, `pcb-placement` §4.1).
 9. Manufacturability: the board rules against the fab's current capability page (give its date);
    the fab and assembly export when present: layers, drill, BOM, CPL, rotations.
 10. Availability: stock, Basic or Extended, lifecycle and alternates for each BOM line.
@@ -84,6 +88,9 @@ Scope: <schematic, PCB>, gate <n>, export <date> (<fresh | stale>). Not run: <ch
 <what neither the scripts nor you could verify, and the data that would settle it>
 B=<n> M=<n> m=<n> N=<n> — GO | CONDITIONAL-GO: <conditions> | NO-GO
 ```
+
+Verdict: NO-GO with any BLOCKER. CONDITIONAL-GO with any MAJOR: each condition names its finding.
+GO otherwise. The verdict is a recommendation; the owner signs off the gate.
 
 One line per finding: anchor, severity, area, problem with its number and source, fix, origin
 (the scripted finding ID or `reviewer`). Order by severity. No praise.

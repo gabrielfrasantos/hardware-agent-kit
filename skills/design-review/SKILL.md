@@ -60,6 +60,8 @@ python3 scripts/review.py <project dir | .kicad_pro> --voltage VBAT=12.6 --volta
 | blocks | `reference-block/refblock.py check` for every `*.block.json` | board, blocks |
 | stock | `hardware-project/jlc_stock.py` | `--bom`, network |
 
+`findings.json` records the sha256 of each KiCad input (`input_sha256`). The reviewer compares them to the files it sees: a different hash means a stale package.
+
 Each step ends with a status in `findings.json` (`checks`) and at the top of `review.md`, apart from finding severity:
 - `completed`;
 - `partial`: DRC without `kicad-cli`, or assembly, could not run;
@@ -120,6 +122,8 @@ The agent's method is `.claude/agents/board-reviewer.md`. It covers, at least:
   the gates' coordinates (`power-pcb-layout`, `rf-layout`, `high-speed-digital-layout`).
 
 ## 5. Measuring a review: seeded defects (`evals/review_defects.py`)
+
+The script is in the kit repository (`evals/`), not in `.claude/skills/`. Run it from a kit checkout.
 
 ```bash
 python3 evals/review_defects.py run <board.kicad_pcb> [--schematic root.kicad_sch] --voltage VBAT=12.6 --out work/rd

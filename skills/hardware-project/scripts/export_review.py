@@ -385,7 +385,7 @@ def _resolve_project(name: str | None, pcb: str | None) -> None:
     IMAGE_DIR = OUT_DIR / "pcb_views"
 
 
-def run_review(cli, voltages):
+def run_review(cli, voltages, allow_unrouted=False):
     """The kit's scripted checks (design-review skill) into OUT_DIR/review/: findings.json, review.md, netlist."""
     review = Path(__file__).resolve().parents[2] / "design-review" / "scripts" / "review.py"
     print("\n>>> Scripted checks (design-review)")
@@ -396,6 +396,8 @@ def run_review(cli, voltages):
            "--kicad-cli", cli, "--skip", "stock"]
     for v in voltages:
         cmd += ["--voltage", v]
+    if allow_unrouted:
+        cmd.append("--allow-unrouted")
     res = subprocess.run(cmd, capture_output=True, text=True)
     print("    " + (res.stdout.strip().splitlines() or ["(no output)"])[0])
     if res.returncode:
@@ -412,6 +414,8 @@ def main() -> None:
     ap.add_argument("--skip-pcb", action="store_true", help="Skip PCB exports")
     ap.add_argument("--no-review", action="store_true",
                     help="Skip the scripted checks (design-review/review.py -> review/findings.json, netlist.net)")
+    ap.add_argument("--allow-unrouted", action="store_true",
+                    help="placed, unrouted board: unconnected items are not review findings (passed to review.py)")
     ap.add_argument("--voltage", action="append", default=[], metavar="NET=V",
                     help="a net's voltage for the scripted checks (repeatable)")
     args = ap.parse_args()
@@ -437,7 +441,7 @@ def main() -> None:
         export_pcb_images(cli)
         dump_design_rules()
     if not args.no_review:
-        run_review(cli, args.voltage)
+        run_review(cli, args.voltage, args.allow_unrouted)
 
     print(f"\nDone. Review files in: {OUT_DIR}")
 

@@ -23,7 +23,7 @@ script tested.**
    direction adds one.
 
 8. **Write tersely.** Agent-facing text follows the *Behaviour* rule in `rules/shared.md`: ASD-STE100, sentences
-   ≤ 25 words. A skill description says what the skill does and when to use it, in about 40 words or less (D39).
+   ≤ 20 words in procedures and ≤ 25 in descriptions. A skill description says what the skill does and when to use it, in about 40 words or less (D39).
 
 ## Layout
 
