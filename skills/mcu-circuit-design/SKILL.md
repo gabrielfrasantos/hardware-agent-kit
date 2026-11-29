@@ -5,7 +5,7 @@ description: Design or review the schematic around any microcontroller (STM32, T
 
 # MCU circuit design (schematic level, any vendor)
 
-Use this skill when you design or review everything around a microcontroller:
+Use this skill to design or review the circuit around a microcontroller:
 - power pins and decoupling;
 - reset and boot selection;
 - oscillators;
@@ -13,15 +13,20 @@ Use this skill when you design or review everything around a microcontroller:
 - GPIO and connector protection;
 - ESD/EMC;
 - USB, I2C, SPI, CAN and RS-485;
-- inductive loads and the board's input protection.
+- inductive loads and the board input protection.
 
-**The skill is vendor-neutral.** Each section gives the generic rule, the **parameter to look up** for your part, and **examples from several families** (STM32, TI TM4C/Tiva, NXP LPC55/Kinetis/i.MX RT, Microchip AVR). The examples are there to show what the documents contain and how much the values differ. **Never copy one family's values to another.** The MCU's own datasheet and hardware design guide always win.
+The skill is vendor-neutral. Each section gives:
+- the generic rule;
+- the **parameter to look up** for your part;
+- **examples from several families** (STM32, TI TM4C/Tiva, NXP LPC55/Kinetis/i.MX RT, Microchip AVR).
 
-Every fact is traced to a document in §13, with its key in [brackets].
+The examples show what the documents contain and how much the values differ. **Never copy the values of one family to another.** The datasheet and hardware design guide of the MCU always win.
+
+§13 lists the source of each fact. The key is in [brackets].
 
 ## 0. Find the part's documents first
 
-Every vendor publishes a hardware design guide per family. Find it before drawing anything, together with:
+Each vendor publishes a hardware design guide per family. Get it before you draw. Also get:
 - the datasheet (absolute maximum ratings, pin tables, oscillator specs);
 - the reference manual (boot and option bytes/fuses);
 - the errata;
@@ -36,20 +41,29 @@ Every vendor publishes a hardware design guide per family. Find it before drawin
 | NXP Kinetis | Family reference manual and datasheet. EMC: AN4747 (Kinetis L). |
 | Microchip AVR | AN2519, *AVR Microcontroller Hardware Design Considerations* |
 
-For other families, search the vendor's site for "hardware design guidelines", "hardware development guide" or "getting started with hardware development" plus the family name.
+For other families, search the vendor site for the family name plus one of these phrases:
+- "hardware design guidelines";
+- "hardware development guide";
+- "getting started with hardware development".
 
 ## 1. Workflow
 
 1. **Collect the documents** (§0).
-2. **Draw the power-pin map.** List every supply, analog-supply, reference, backup and core-regulator pin, with its capacitors (§2).
-3. **Define how the part resets and how it decides what to boot** (§3). Then the clocks (§4) and the debug path (§5).
-4. **For every pin that leaves the board,** decide its protection (§6, §7). Use the absolute-maximum table: injection current, and voltage tolerance when powered and unpowered.
+2. **Draw the power-pin map.** List each supply, analog-supply, reference, backup and core-regulator pin with its capacitors (§2).
+3. **Define the reset and the boot selection** (§3). Then define the clocks (§4) and the debug path (§5).
+4. **Decide the protection of each pin that leaves the board** (§6, §7). Use the absolute-maximum table: injection current, and voltage tolerance when powered and unpowered.
 5. **Add the interfaces** (§8–§10) and the board input protection (§11).
-6. **Run the checklist** (§12).
+6. **Do the checklist** (§12).
 
 ## 2. Supplies and decoupling
 
-**Generic rule.** One ceramic of about 100 nF (X5R/X7R) at every supply pin, as close as possible, plus bulk capacitance per package. Same side as the MCU where possible. Where a datasheet gives a number, use it: Microchip, for example, allows at most 6 mm (0.25 in) of trace when the capacitor reaches the pin through a via [MCHP-DEC]. The analog supply and reference get their own filtered decoupling. Internal core-regulator pins get *exactly* the capacitance and ESR the datasheet specifies.
+**Generic rule.**
+- Put one ceramic of approximately 100 nF (X5R/X7R) at each supply pin, as near as possible.
+- Add bulk capacitance per package.
+- Put the capacitors on the same side as the MCU where possible.
+- Where the datasheet gives a distance, use it. Example: Microchip allows a maximum of 6 mm (0.25 in) of trace when the capacitor connects to the pin through a via [MCHP-DEC].
+- Give the analog supply and the reference their own filtered decoupling.
+- Give internal core-regulator pins *exactly* the capacitance and ESR that the datasheet specifies.
 
 **Look up:** decoupling per pin; bulk; analog-supply filtering; core-regulator capacitor value, ESR and type; backup-domain (VBAT) handling.
 
@@ -60,18 +74,27 @@ For other families, search the vendor's site for "hardware design guidelines", "
 | Analog | VDDA 100 nF + 1 µF, optional ferrite from VDD; VREF+ 100 nF + 1 µF [AN4488][AN5093] | VDDA 0.01 µF + 1 µF when it is the ADC reference [SPMA059] | VDDA and VREFP each with bulk + 0.1 µF [AN13033] | VDDA_ADC_3P3 0.22 µF + 1 µF [RT-HDG] |
 | Core regulator | F4 VCAP: 2 × 2.2 µF with ESR < 2 Ω (or 1 × 4.7 µF, < 1 Ω) [AN4488] | VDDC: two or more caps totalling 3.3–3.4 µF within the datasheet's max ESR [SPMA059][SPMA056] | VDD_PMU/VBAT_PMU: 22 µF + 100 nF + 47 pF [AN13033] | DC-DC: 4.7–10 µH inductor, about 33 µF total on DCDC_OUT + VDD_SOC_IN [RT-HDG] |
 
-- **Backup domain.** STM32 VBAT without a battery: tie it to VDD with 100 nF [AN4488][AN5093]. TM4C123 shows a 51 Ω / 0.1 µF RC to meet its VBAT ramp limit [SPMA059].
-- **AVR:** one cap per supply-pin pair; 100 nF on AVCC/AREF; AGND joined to GND at one point [AN2519].
+- **Backup domain.**
+  - STM32 VBAT without a battery: connect it to VDD with 100 nF [AN4488][AN5093].
+  - TM4C123 uses a 51 Ω / 0.1 µF RC to meet its VBAT ramp limit [SPMA059].
+- **AVR:** one cap per supply-pin pair; 100 nF on AVCC/AREF; AGND connected to GND at one point [AN2519].
 - **Board level:** 10–100 µF electrolytic plus 0.1–1 µF ceramics near the MCU [AN1709].
-- **Ferrite beads** (any vendor) lose most of their impedance under DC bias: up to 90 % of the inductance at 50 % of rated current. Design to about 20 % of the rated current, check the DC-bias curve, and damp the bead–capacitor resonance [ADI-FB].
+- **Ferrite beads** (all vendors) lose most of their impedance under DC bias [ADI-FB].
+  - The loss is up to 90 % of the inductance at 50 % of rated current.
+  - Design to approximately 20 % of the rated current.
+  - Check the DC-bias curve.
+  - Damp the bead–capacitor resonance.
 
 ## 3. Reset and boot selection
 
 **Generic rule.**
-1. Find out whether the reset pin is a plain input, or a **bidirectional open-drain** that the MCU itself pulls low on internal resets (POR, watchdog, faults). Never drive it with a push-pull output.
-2. Add only the parts the vendor recommends; some families want a capacitor, others don't.
-3. Bring reset to the debug header.
-4. Find the **boot-selection mechanism**: a pin sampled at reset, option bytes or fuses. Give every boot pin a defined level, and make the bootloader-entry condition reachable on the board (test point or button).
+1. Find the reset pin type. It is a plain input or a **bidirectional open-drain**. The MCU pulls an open-drain reset low on internal resets (POR, watchdog, faults).
+2. Never drive the reset pin with a push-pull output.
+3. Add only the parts that the vendor recommends. Some families need a capacitor; others do not.
+4. Connect reset to the debug header.
+5. Find the **boot-selection mechanism**: a pin sampled at reset, option bytes or fuses.
+6. Give each boot pin a defined level.
+7. Make the bootloader-entry condition accessible on the board (test point or button).
 
 **Look up:** reset pin type and internal pull-up; recommended capacitor (or "none"); POR/BOR thresholds; boot pins, option bytes and fuses.
 
@@ -95,18 +118,27 @@ For other families, search the vendor's site for "hardware design guidelines", "
   | NXP i.MX RT | BOOT_MODE[1:0]: logic 1 through 10 kΩ (4.7 kΩ in noisy environments), with internal 100 kΩ pull-downs. BOOT_CFG pins must not float unless the boot fuses are programmed [RT-HDG]. |
   | TI TM4C, AVR | Boot behaviour is set by registers or fuses. See the datasheet or reference manual. |
 
-- **Brown-out.** Many parts have an internal BOR that removes the need for an external supervisor [AN1709]. Check whether yours can be disabled. G4's can't [AN5093]. F4 uses PDR_ON with an external supervisor [AN4488].
+- **Brown-out.**
+  - Many parts have an internal BOR, so an external supervisor is not necessary [AN1709].
+  - Check if you can disable the BOR of your part. You cannot disable the G4 BOR [AN5093].
+  - F4 uses PDR_ON with an external supervisor [AN4488].
 
 ## 4. Oscillators
 
-**Generic rule (any Pierce crystal oscillator):**
+**Generic rule (all Pierce crystal oscillators):**
 - C_L = (C_L1·C_L2)/(C_L1 + C_L2) + C_stray. With equal capacitors, C_L1 = C_L2 = 2·(C_L − C_stray) *(derived)* [AN2867].
-- Stray capacitance is typically a few pF. LPC55 quotes about 3 pF per pin [AN13033]. Sources differ on whether stray is counted as a total or per pin [AN2519][AN5093][SPMA059], so state your convention.
-- Check **oscillation margin**: gain margin = g_m / g_mcrit, with g_mcrit = 4·ESR·(2πF)²·(C0 + C_L)². ST asks for > 5 (HSE) and > 3 (LSE) [AN2867]. Use the datasheet's g_m, or its maximum crystal ESR/C_L, for other vendors.
-- Check **drive level**: DL = ESR·I²_rms ≤ the crystal's rating. Add a series resistor if needed, then recheck the margin [AN2867].
-- **Placement.** Crystal and capacitors as close to the pins as possible, and no signal traces near or under the crystal [AN5093][AN1709][AN4747][AN13033]. Ask the crystal maker to evaluate the circuit on your PCB [AN13033].
+- Stray capacitance is usually a few pF. LPC55 gives approximately 3 pF per pin [AN13033].
+- Sources do not agree if stray is a total or a per-pin value [AN2519][AN5093][SPMA059]. State your convention.
+- Check the **oscillation margin**: gain margin = g_m / g_mcrit, with g_mcrit = 4·ESR·(2πF)²·(C0 + C_L)².
+  - ST requires > 5 (HSE) and > 3 (LSE) [AN2867].
+  - For other vendors, use the g_m of the datasheet, or its maximum crystal ESR/C_L.
+- Check the **drive level**: DL = ESR·I²_rms ≤ the crystal rating. If necessary, add a series resistor, then check the margin again [AN2867].
+- **Placement.**
+  - Put the crystal and capacitors as near to the pins as possible [AN5093][AN1709][AN4747][AN13033].
+  - Keep signal traces away from the crystal and from below it [AN5093][AN1709][AN4747][AN13033].
+  - Ask the crystal manufacturer to evaluate the circuit on your PCB [AN13033].
 
-**Look up:** the supported crystal frequency range, maximum ESR, recommended C_L, maximum drive level, whether a bias resistor is internal, and any approved-crystal list.
+**Look up:** the supported crystal frequency range, maximum ESR, recommended C_L, maximum drive level, internal or external bias resistor, and approved-crystal list (if one exists).
 
 - **Crystal recommendations by family:**
 
@@ -135,12 +167,12 @@ For other families, search the vendor's site for "hardware design guidelines", "
 | 9 | NC/TRST |
 | 10 | nRESET |
 
-The 20-pin Debug+ETM connector shares the first 10 pins [SEGGER][Keil].
-- No series resistor on VTref.
-- SWDIO pulled up and SWCLK in a defined state [SEGGER].
-- Route reset to pin 10.
+The 20-pin Debug+ETM connector has the same first 10 pins [SEGGER][Keil].
+- Do not put a series resistor on VTref.
+- Pull up SWDIO. Give SWCLK a defined state [SEGGER].
+- Connect reset to pin 10.
 
-**Look up:** the internal pulls on the debug pins, the JTAG/SWD selection, and any debug pin that must not get external pulls.
+**Look up:** the internal pulls on the debug pins, the JTAG/SWD selection, and the debug pins that must not have external pulls.
 
 | Family | Debug-pin notes |
 |---|---|
@@ -151,13 +183,18 @@ The 20-pin Debug+ETM connector shares the first 10 pins [SEGGER][Keil].
 
 ## 6. GPIO and connector protection
 
-**Generic rule.** Every pin that leaves the board needs, as appropriate:
+**Generic rule.** Each pin that leaves the board needs, as applicable [AN1709]:
 - a series resistor and/or RC;
 - a clamp or TVS at the connector;
-- a check that a fault can't push more than the datasheet's **injection current** into the pin;
-- a check that nothing drives the pin while the MCU is unpowered (back-powering through the clamp diodes) [AN1709].
+- a check that a fault cannot push more than the datasheet **injection current** into the pin;
+- a check that nothing drives the pin while the MCU is unpowered (back-powering through the clamp diodes).
 
-**Look up:** absolute max V_IN (powered and unpowered); injected current per pin and in total; which pins are 5 V tolerant and under what conditions; the pin types; the errata for pins that can't be GPIO.
+**Look up:**
+- absolute max V_IN (powered and unpowered);
+- injected current per pin and in total;
+- the 5 V tolerant pins and their conditions;
+- the pin types;
+- the errata for pins that cannot be GPIO.
 
 - **Injection and tolerance:**
 
@@ -171,8 +208,10 @@ The 20-pin Debug+ETM connector shares the first 10 pins [SEGGER][Keil].
   - 50–150 Ω on cable/connector lines;
   - output termination 0/10/22/33 Ω within 12.7 mm of the pin [SPMA059][SPMA056].
 - **Input RC:** 100 Ω–1 kΩ plus 1 nF–0.1 µF [AN4747].
-- **Clamps.** Low-pass filters plus clamp diodes are usually enough [AN1709]. For signals above the rail, use a series R with a Schottky to the rail, or a Zener [AN4899].
-- **Unused pins never float.** Use the vendor's preferred state:
+- **Clamps.**
+  - Low-pass filters plus clamp diodes are usually sufficient [AN1709].
+  - For signals above the rail, use a series R with a Schottky to the rail, or a Zener [AN4899].
+- **Unused pins never float.** Use the state that the vendor prefers:
 
   | Family | Unused-pin state |
   |---|---|
@@ -182,8 +221,8 @@ The 20-pin Debug+ETM connector shares the first 10 pins [SEGGER][Keil].
   | TI TM4C | Per pin, from the datasheet's signal tables [SPMA056] |
   | Microchip AVR | Unused XTAL pins to GND [AN2519] |
 
-  Don't tie unused pins straight to a rail [AN4747].
-- **ESD on every connector signal,** placed at the connector [SPMA059][AN4879].
+  Do not connect unused pins directly to a rail [AN4747].
+- **Put ESD protection on each connector signal,** at the connector [SPMA059][AN4879].
 
 ## 7. ESD/EMC levels and TVS selection
 
@@ -192,23 +231,25 @@ The 20-pin Debug+ETM connector shares the first 10 pins [SEGGER][Keil].
 - **IEC 61000-4-5 surge:** 1.2/50 µs voltage, 8/20 µs current, 2/12/42 Ω source. At 2 kV that is 1000 A into 2 Ω [SLVA711].
 - **TVS selection:**
   - working voltage ≥ the signal swing in both directions;
-  - clamp voltage below the protected pin's limit;
+  - clamp voltage below the limit of the protected pin;
   - I_PP above the test level;
-  - unidirectional for signals that never go negative, bidirectional otherwise.
-  
-  8 kV IEC ≈ 16 A TLP for comparing clamp curves [SSZB130][SLVA711].
-- **Capacitance budget.** USB 2.0 needs low-capacitance parts; LVDS < 3 pF [SSZB130]. Example classes: about 12 pF for slow I/O, 0.45 pF for fast I/O [SPMA059].
+  - unidirectional for signals that never go negative, bidirectional for all other signals.
+
+  To compare clamp curves, use 8 kV IEC ≈ 16 A TLP [SSZB130][SLVA711].
+- **Capacitance budget.**
+  - USB 2.0 needs low-capacitance parts; LVDS < 3 pF [SSZB130].
+  - Example classes: about 12 pF for slow I/O, 0.45 pF for fast I/O [SPMA059].
 
 ## 8. USB full-speed device
 
 **Generic rule:**
 - ESD array at the connector (D+/D−, and VBUS);
 - D+/D− as a 90 Ω differential pair [SPMA056][RT-HDG] (layout details in the `interface-layout` skill);
-- VBUS sensing that respects the pin's tolerance, also when the MCU is unpowered;
+- VBUS sensing within the pin tolerance, also when the MCU is unpowered;
 - VBUS capacitance within the spec limit;
-- check whether the PHY integrates the series resistors and the D+ pull-up.
+- a check if the PHY has integrated series resistors and D+ pull-up.
 
-**Look up:** integrated series resistors and pull-up; the VBUS pin's voltage rating; the reference schematic.
+**Look up:** integrated series resistors and pull-up; the voltage rating of the VBUS pin; the reference schematic.
 
 | Family | USB notes |
 |---|---|
@@ -234,35 +275,48 @@ The 20-pin Debug+ETM connector shares the first 10 pins [SEGGER][Keil].
 - **CAN:**
   - 120 Ω at both ends, or split termination: 2 × 60 Ω ±1 % plus 4.7 nF.
   - Stubs ≤ 0.3 m at 1 Mbps [SLLA270].
-  - Choose the TVS against the transceiver's bus-fault rating.
+  - Select the TVS for the bus-fault rating of the transceiver.
 - **RS-485:**
   - 120 Ω at each end; −7…+12 V common mode; ≤ 32 unit loads.
   - Fail-safe bias for V_AB > 200 mV when idle (≈ 523 Ω at 5 V with 120 Ω termination) [SLLA272D].
-  - Asymmetric TVS such as SM712. Its 75 pF counts as bus load [SM712].
+  - Asymmetric TVS such as SM712. Its 75 pF is part of the bus load [SM712].
 
 ## 11. Loads, user interface, board input
 
-- **Relay and solenoid coils.** A 12 V coil can produce 1,000–1,500 V at turn-off. A diode alone slows the release; diode + Zener, or a bidirectional TVS, releases fast. RC snubbers aren't recommended [TE-13C3311].
-- **Buttons and reset switches:** series resistor (e.g. 100 Ω) plus an input RC. ESD on every user-touchable or connector part. Keep traces and mounting holes off the board edge [SPMA059][AN4747][AN2519].
-- **Reverse polarity,** in order of increasing efficiency [SLVA139]:
+- **Relay and solenoid coils** [TE-13C3311]:
+  - A 12 V coil can produce 1,000–1,500 V at turn-off.
+  - A diode alone makes the release slow.
+  - Diode + Zener, or a bidirectional TVS, makes the release fast.
+  - RC snubbers are not recommended.
+- **Buttons and reset switches** [SPMA059][AN4747][AN2519]:
+  - Use a series resistor (e.g. 100 Ω) plus an input RC.
+  - Put ESD protection on each part that a user can touch and on each connector.
+  - Keep traces and mounting holes away from the board edge.
+- **Reverse polarity,** from least to most efficient [SLVA139]:
   1. series diode or Schottky;
   2. high-side PMOS;
   3. low-side NMOS.
-  
-  The FETs drop only I·R_DS(on). Clamp V_GS per the FET's rating.
-- **Sequencing.** No I/O is driven while the MCU is unpowered beyond its unpowered limits [AN1709][AN4899].
+
+  The FETs drop only I·R_DS(on). Clamp V_GS to the FET rating.
+- **Sequencing.** While the MCU is unpowered, do not drive an I/O above its unpowered limits [AN1709][AN4899].
 
 ## 12. Review checklist
 
-- [ ] Family hardware design guide, datasheet, errata and eval-board schematic in hand (§0).
-- [ ] Every power pin with its capacitors; core-regulator parts exactly per datasheet (value, ESR, inductor); analog supply and reference filtered; backup domain handled.
-- [ ] Reset: pin type known (input vs open-drain bidirectional); vendor-recommended parts only; on the debug header. Boot selection defined; bootloader entry reachable.
-- [ ] Crystal: C_L math with a stated stray convention; margin and drive level vs the datasheet; bias resistor only if the part needs one.
+- [ ] Family hardware design guide, datasheet, errata and eval-board schematic available (§0).
+- [ ] Each power pin has its capacitors.
+- [ ] Core-regulator parts exactly per datasheet (value, ESR, inductor).
+- [ ] Analog supply and reference filtered; backup domain handled.
+- [ ] Reset: pin type known (input vs open-drain bidirectional); only vendor-recommended parts; on the debug header.
+- [ ] Boot selection defined; bootloader entry accessible.
+- [ ] Crystal: C_L math with a stated stray convention; margin and drive level vs the datasheet.
+- [ ] Crystal: bias resistor only if the part needs one.
 - [ ] Debug: standard connector; pulls per vendor (and none where forbidden).
-- [ ] Every off-board signal: series R/RC, clamp/TVS at the connector, injection and unpowered limits respected; unused pins in the vendor's preferred state.
+- [ ] Each off-board signal: series R/RC, clamp/TVS at the connector, injection and unpowered limits respected.
+- [ ] Unused pins in the state that the vendor prefers.
 - [ ] TVS: working voltage, clamp vs pin limit, I_PP vs the IEC level, capacitance, polarity.
 - [ ] USB: ESD, 90 Ω pair, VBUS sensing within the pin rating, integrated vs external series R, VBUS capacitance.
-- [ ] I2C, SPI, CAN and RS-485 per §9–§10. Coils suppressed; reverse-polarity protection on the board input.
+- [ ] I2C, SPI, CAN and RS-485 per §9–§10.
+- [ ] Coils suppressed; reverse-polarity protection on the board input.
 
 ## 13. References
 

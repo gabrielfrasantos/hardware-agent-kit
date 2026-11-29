@@ -13,20 +13,30 @@ Use this skill to verify an analog or power design before layout or bring-up. Ty
 - noise and PSRR;
 - the effect of tolerances.
 
-The deliverable is a **reproducible simulation suite** in the repo, next to the KiCad project, plus a **report** that states pass/fail against the spec and proposes concrete value changes.
+Deliverables: a **reproducible simulation suite** next to the KiCad project, and a **report** with pass/fail against the spec and concrete value changes.
 
 ## 1. Principles
 
-1. **The schematic is the single source of truth.** Read every R, C and L value from the KiCad schematic files; never retype them. Keep proposed changes in one override dict (`PROPOSED = {"C304": 5.6e-9, ...}`) so "as drawn" and "proposed" run side by side. Once a change is accepted, it moves into the schematic and leaves the dict.
-2. **Model only what the question needs, and say what is ideal.** For example:
+1. **The schematic is the single source of truth.**
+   - Read every R, C and L value from the KiCad schematic files. Do not retype them.
+   - Keep proposed changes in one override dict (`PROPOSED = {"C304": 5.6e-9, ...}`). Then "as drawn" and "proposed" run side by side.
+   - Move an accepted change into the schematic and out of the dict.
+2. **Model only what the question needs. State what is ideal.** Examples:
    - an upstream converter as an ideal source with an optional ripple;
    - relays and switches as datasheet resistances;
    - a DAC as an ideal source.
-   
+
    List every simplification at the top of the netlist builder and in the report.
-3. **Use real models for the parts that set the answer:** the op amps in the loop, the pass/switch FETs, the sense amplifiers, the diodes that clamp. Use vendor SPICE models, run in the right compatibility mode (§4). Vendor models are usually **typical** values [NEXPERIA-IAN50012]. When a part has several models (typical vs weak FET), keep both and treat the choice as a corner.
-4. **Every number in the report is reproducible** from one command, and is written to `results/` (CSV/JSON) with the plots in `plots/`. Raw simulator output goes to `work/` (gitignored).
-5. **Check simulations against hand calculations.** Before trusting a sweep, check one operating point and one transfer function by hand: divider ratios, DC gain, a pole frequency. A simulation that disagrees with arithmetic is wrong until explained.
+3. **Use real models for the parts that set the answer:** loop op amps, pass/switch FETs, sense amplifiers, clamp diodes.
+   - Use vendor SPICE models in the correct compatibility mode (§4).
+   - Vendor models usually give **typical** values [NEXPERIA-IAN50012].
+   - When a part has several models (typical vs weak FET), keep both. Treat the choice as a corner.
+4. **Every number in the report is reproducible** from one command.
+   - Write results to `results/` (CSV/JSON) and plots to `plots/`.
+   - Write raw simulator output to `work/` (gitignored).
+5. **Check simulations against hand calculations.**
+   - Before you trust a sweep, calculate one operating point and one transfer function by hand: divider ratios, DC gain, a pole frequency.
+   - A simulation that disagrees with arithmetic is wrong until explained.
 
 ## 2. Suite layout
 
@@ -49,21 +59,26 @@ simulation/
 
 ## 3. Workflow
 
-1. **Scope.** From the spec, write the questions as testable statements, for example:
+1. **Scope.** Write the spec questions as testable statements. Examples:
    - "CV phase margin ≥ 45° at every corner";
    - "a dead short is limited to < X A within Y µs";
    - "range-up dip < Z mV".
-   
-   Each statement becomes a check with pass/fail.
-2. **Netlist builder.** One function with keyword arguments for every condition you will sweep: setpoint, load (R, I or open), output capacitance and ESR, range/mode, model variant, and the loop-probe insertion.
-3. **Operating point first, and verified.** `.op` can converge to a solution the real circuit never reaches: a latched state, the wrong side of a diode-OR, or an unstable equilibrium. Run a **power-up transient of a DC-identical, heavily damped copy** of the circuit (extra capacitance on the slow nodes, sources ramped from 0). Use its end state as `.nodeset` and confirm `.op` agrees within a tolerance before any AC analysis. If they disagree, report it; that is a finding.
-4. **Loop gain** at the point where the loop is closed through a single path, usually the controller output or gate-drive node:
+
+   Make each statement a check with pass/fail.
+2. **Netlist builder.** Write one function with a keyword argument for each swept condition: setpoint, load (R, I or open), output capacitance and ESR, range/mode, model variant, loop-probe insertion.
+3. **Operating point first, and verified.** `.op` can converge to a state that the real circuit never reaches: a latch, the wrong side of a diode-OR, or an unstable equilibrium.
+   1. Make a DC-identical, heavily damped copy of the circuit: extra capacitance on the slow nodes, sources ramped from 0.
+   2. Run a **power-up transient** of this copy.
+   3. Use its end state as `.nodeset`.
+   4. Confirm that `.op` agrees within a tolerance before any AC analysis.
+   5. If they disagree, report it. That is a finding.
+4. **Loop gain.** Break the loop at a point where it closes through a single path, usually the controller output or gate-drive node.
    - Use a method that accounts for loading in both directions: **Tian's** (two AC runs, voltage and current injection) or **Middlebrook's** double injection [Tian][Middlebrook].
-   - For a single loop with no parallel path around the injection point, the result doesn't depend on where you inject [Wiedmann].
+   - For a single loop with no parallel path around the injection point, the result does not depend on the injection point [Wiedmann].
    - Compute crossover, phase margin and gain margin from the complex loop gain T, with closed loop = 1/(1+T).
    - Target **≥ 45°** phase margin at the worst corner [SLYT858]. Use a stricter target if the spec asks for low overshoot.
-   - Breaking the loop with a huge L and C fixes the DC point but not the impedances at the break, so it is error-prone [Wiedmann]. Use it only as a quick look.
-5. **Corners.** Build an explicit list:
+   - A break with a huge L and C fixes the DC point but not the impedances at the break, so it is error-prone [Wiedmann]. Use it only as a quick look.
+5. **Corners.** Make an explicit list:
    - load: none, light, nominal, full;
    - output capacitance: none, typical, maximum allowed, with realistic ESR;
    - setpoint: min, mid, max;
@@ -71,10 +86,13 @@ simulation/
    - model variant;
    - temperature (where models support it);
    - tolerance extremes for the compensation parts.
-   
-   Run in parallel; the corners are independent. Report the **worst case and the median**, not just a typical case.
-6. **Monte Carlo** for tolerance-driven questions (offset, gain, ratio accuracy, phase-margin spread [SLYT858]). Use per-instance statistical functions on the component values, with a fixed seed so results are reproducible (§4). Report the distribution and the 3σ or worst value.
-7. **Transients** that match how the circuit is used and abused:
+
+   Run the corners in parallel; they are independent. Report the **worst case and the median**, not only a typical case.
+6. **Monte Carlo** for tolerance-driven questions (offset, gain, ratio accuracy, phase-margin spread [SLYT858]).
+   - Apply per-instance statistical functions to the component values.
+   - Use a fixed seed, so that results are reproducible (§4).
+   - Report the distribution and the 3σ or worst value.
+7. **Transients.** Simulate how the circuit is used and abused:
    - load steps in each range;
    - line steps and ripple on the input;
    - setpoint up and down steps, with and without load (down-programming);
@@ -82,25 +100,37 @@ simulation/
    - **short circuit from regulation, with and without the hardware protection**;
    - range switching under a load step;
    - start-up and shut-down.
-8. **Frequency-domain extras:** PSRR (AC on the supply node), output impedance (1 A AC into the output), and noise (`.noise`, output and input-referred, integrated over the spec bandwidth).
-9. **Fix and confirm.** Change values in `PROPOSED`, rerun the full corner matrix and the transients, and confirm that no other check got worse. Prefer the fewest changes, and keep standard E-series values and C0G/thin-film parts where they matter.
+8. **Frequency-domain extras:**
+   - PSRR: AC on the supply node.
+   - Output impedance: 1 A AC into the output.
+   - Noise: `.noise`, output and input-referred, integrated over the spec bandwidth.
+9. **Fix and confirm.**
+   1. Change values in `PROPOSED`.
+   2. Run the full corner matrix and the transients again.
+   3. Confirm that no other check got worse.
+   4. Use the fewest changes. Keep standard E-series values, and C0G/thin-film parts where they matter.
 10. **Report** (§6).
 
 ## 4. ngspice practicalities
 
-Section numbers refer to the ngspice User's Manual (v45/v46). The current release is **ngspice-47** (2026); some pages on the website lag behind [NG-DL].
+Section numbers refer to the ngspice User's Manual (v45/v46). The current release is **ngspice-47** (2026). Some website pages are not up to date [NG-DL].
 
 - **Batch runs.** Run `ngspice -b -o run.log circuit.cir`. Put the analyses in a `.control … .endc` block: `run`, then `wrdata`/`write`, then `quit` [NG §12.3–12.4].
-  - `.meas` can't be combined with `-b -r rawfile`, because the data is streamed to the file. Use the control-language `meas` instead; it also stores each result as a vector [NG §11.4, §13.5.50].
-- **`wrdata file vecs`** writes ASCII columns in (scale, value) pairs; complex vectors give (scale, re, im).
+  - `.meas` does not work with `-b -r rawfile`, because the data streams to the file. Use the control-language `meas` instead. It also stores each result as a vector [NG §11.4, §13.5.50].
+- **`wrdata file vecs`** writes ASCII columns in (scale, value) pairs. Complex vectors give (scale, re, im).
   - `set wr_singlescale` prints the scale column once.
   - `set wr_vecnames` adds a header row.
   - All vectors must come from the same plot [NG §13.5.106].
-- **No `.step`.** Sweep with a control script: `foreach`/`while` + `alter dev param = value` + `run` [NG §12.14.4.3, §13.5.3]. After `alterparam`, a `reset` is required before the change takes effect [NG §13.5.5].
-  - For corner matrices it is simpler and faster to generate one netlist per case from Python and run the cases in parallel processes.
-- **`.noise v(out) src dec N f1 f2`** gives `onoise_spectrum`/`inoise_spectrum` (plot `noise1`) and `onoise_total`/`inoise_total` (plot `noise2`). `set sqrnoise` gives power densities. The KLU solver can't run `.noise` [NG §11.3.4].
-- **Temperature.** The default is 27 °C. `.temp` overrides `.options temp`; `tnom` sets the nominal temperature. Per-device `temp`/`dtemp` are supported, and `.dc temp …` sweeps temperature [NG §1.3.2, §2.14].
-- **Vendor models need a compatibility mode,** set in `.spiceinit` [NG §12.11]:
+- **No `.step`.** Sweep with a control script: `foreach`/`while` + `alter dev param = value` + `run` [NG §12.14.4.3, §13.5.3]. After `alterparam`, do a `reset` before the change takes effect [NG §13.5.5].
+  - For corner matrices, generate one netlist per case from Python. Run the cases in parallel processes. This is simpler and faster.
+- **`.noise v(out) src dec N f1 f2`** gives `onoise_spectrum`/`inoise_spectrum` (plot `noise1`) and `onoise_total`/`inoise_total` (plot `noise2`).
+  - `set sqrnoise` gives power densities.
+  - The KLU solver cannot run `.noise` [NG §11.3.4].
+- **Temperature.**
+  - The default is 27 °C.
+  - `.temp` overrides `.options temp`. `tnom` sets the nominal temperature.
+  - Per-device `temp`/`dtemp` are supported. `.dc temp …` sweeps temperature [NG §1.3.2, §2.14].
+- **Vendor models need a compatibility mode.** Set it in `.spiceinit` [NG §12.11]:
 
   | Setting | Use |
   |---|---|
@@ -112,45 +142,52 @@ Section numbers refer to the ngspice User's Manual (v45/v46). The current releas
 
   - In ps mode, `.lib` behaves like `.include`.
   - **KiCad's simulator sends `ltpsa` by default** [KICAD-SRC].
-  - **Encrypted vendor models don't run in ngspice**; ask the vendor for an unencrypted PSpice model or pick another part [NG-MODELS].
+  - **Encrypted vendor models do not run in ngspice.** Ask the vendor for an unencrypted PSpice model, or select a different part [NG-MODELS].
 - **Convergence.**
   - Defaults: GMIN 1e-12, RELTOL 1e-3, ITL1 100, ITL4 10.
-  - When DC fails, ngspice tries gmin stepping, then source stepping (`gminsteps`, `srcsteps`). `method=gear` damps trapezoidal ringing; over-damping (e.g. a large `xmu`) can hide a real oscillation.
+  - When DC fails, ngspice tries gmin stepping, then source stepping (`gminsteps`, `srcsteps`).
+  - `method=gear` damps trapezoidal ringing. Over-damping (e.g. a large `xmu`) can hide a real oscillation.
   - `rshunt` (needs XSPICE) fixes "no DC path" errors [NG §11.1.2–11.1.4].
-  - `.nodeset` helps only the DC solution. `.ic` *without* `uic` is the preferred way to set initial conditions [NG §11.2].
-  - Most DC failures are connection or value errors; check those first. `set ngdebug` dumps the processed netlist [NG §1.4.3, §12.16].
+  - `.nodeset` helps only the DC solution. To set initial conditions, prefer `.ic` *without* `uic` [NG §11.2].
+  - Most DC failures are connection or value errors. Check those first. `set ngdebug` dumps the processed netlist [NG §1.4.3, §12.16].
 - **Monte Carlo.**
   - Set `option SEED=n` in `.spiceinit` for reproducible runs [NG §18.1].
-  - `gauss(nom, rel, sigma)` and `agauss(nom, abs, sigma)` are Gaussian; `unif` and `aunif` are uniform; `limit(nom, abs)` gives ± corners.
-  - A `.param` is evaluated once, while a function on a device line is drawn per instance. A function on a shared model gives every user of that model the same value [NG §18].
+  - `gauss(nom, rel, sigma)` and `agauss(nom, abs, sigma)` are Gaussian. `unif` and `aunif` are uniform. `limit(nom, abs)` gives ± corners.
+  - A `.param` is evaluated once. A function on a device line is drawn per instance.
+  - A function on a shared model gives every user of that model the same value [NG §18].
   - The manual's control-language examples (`MonteCarlo.sp`, `MC_ring.sp`) loop `alter` + `run` [NG §18.5.2].
-- **From KiCad.** `kicad-cli sch export netlist --format spice` exports a full SPICE netlist [KICAD-CLI]. KiCad's own simulator reads the `Sim.Device`, `Sim.Params`, `Sim.Pins` and `Sim.Library` symbol fields [KICAD-SRC]. A Python netlist builder that reads only the values is still the better fit for parametric sweeps (§1).
+- **From KiCad.**
+  - `kicad-cli sch export netlist --format spice` exports a full SPICE netlist [KICAD-CLI].
+  - KiCad's own simulator reads the `Sim.Device`, `Sim.Params`, `Sim.Pins` and `Sim.Library` symbol fields [KICAD-SRC].
+  - For parametric sweeps, a Python netlist builder that reads only the values is still the better fit (§1).
 - **Python.**
-  - Running ngspice as a subprocess is the simplest and parallelizes well.
-  - The shared library (`libngspice`) allows in-process control [NG Ch. 15].
-  - **spicelib** is maintained: `RawRead` and `SimRunner` support ngspice. **PySpice** has had no release since 2021; **InSpice** is its maintained successor [PYPI].
+  - ngspice as a subprocess is the simplest method, and it parallelizes well.
+  - The shared library (`libngspice`) gives in-process control [NG Ch. 15].
+  - **spicelib** is maintained: `RawRead` and `SimRunner` support ngspice.
+  - **PySpice** has had no release since 2021. **InSpice** is its maintained successor [PYPI].
 - **Power-MOSFET models.**
-  - Infineon models come in levels 0–3; level 3 is electro-thermal, with Tj/Tcase pins, and Tcase must be connected. Infineon recommends Gear integration [IFX-AN].
+  - Infineon models come in levels 0–3. Level 3 is electro-thermal, with Tj/Tcase pins. Connect Tcase.
+  - Infineon recommends Gear integration [IFX-AN].
   - Nexperia electrothermal models give **typical** values, not process limits [NEXPERIA-IAN50012].
-  - For SOA questions, either way, run a weak/strong variant as a corner.
+  - For SOA questions, run a weak/strong variant as a corner with either vendor.
 
 ## 5. Pitfalls seen in practice
 
-- **Integrator wind-up hides in steady state.** An error amplifier that is not in control (e.g. the CC amp while in CV) sits at its rail, so a mode change takes its full recovery time. Simulate the hand-over, not just each mode alone.
-- **Capacitors on sensitive nodes can create new loops.** A capacitor on an op amp's inverting input can make the op amp's local feedback ring even when the main loop is fine. Check the op-amp output node in transients, not only the regulated output.
-- **Ideal sources hide interactions.** If a result depends on the upstream converter's output impedance or response time (e.g. a short with a tracking pre-regulator), model at least a first-order version of it, or state the result as an optimistic bound.
-- **Slew-limited amplifiers dominate fast events.** Sense and range amplifiers often slew at under 1 V/µs. Use the real model, never an ideal gain block, for timing questions.
-- **Over-tight tolerances aren't free.** If the margins depend on a 1 % capacitor, make that a corner rather than assuming it.
+- **Integrator wind-up hides in steady state.** An error amplifier that is not in control (e.g. the CC amp while in CV) sits at its rail. A mode change then takes its full recovery time. Simulate the hand-over, not only each mode alone.
+- **Capacitors on sensitive nodes can create new loops.** A capacitor on the inverting input can make the op amp's local feedback ring. The main loop can still be stable. In transients, monitor the op-amp output node, not only the regulated output.
+- **Ideal sources hide interactions.** A result can depend on the output impedance or response time of the upstream converter (e.g. a short with a tracking pre-regulator). Then model it at least to first order, or state the result as an optimistic bound.
+- **Slew-limited amplifiers dominate fast events.** Sense and range amplifiers often slew at under 1 V/µs. For timing questions, use the real model, never an ideal gain block.
+- **Over-tight tolerances aren't free.** If the margins depend on a 1 % capacitor, make that a corner. Do not assume it.
 
 ## 6. The report (REPORT.md)
 
-1. **One paragraph of scope:** what was simulated, what is ideal, and the command that reproduces everything.
-2. **Numbered findings, most important first.** Each has the number, the condition and why it matters. For example: "CV phase margin −92° worst case, 52 of 150 cases below 0°; sustained oscillation at 12 V / 1 A (plot)".
-3. **Proposed changes table:** Ref | As drawn | Proposed | Why. Parts added or removed are included.
+1. **One paragraph of scope:** what you simulated, what is ideal, and the command that reproduces everything.
+2. **Numbered findings, most important first.** Each gives the number, the condition and why it matters. Example: "CV phase margin −92° worst case, 52 of 150 cases below 0°; sustained oscillation at 12 V / 1 A (plot)".
+3. **Proposed changes table:** Ref | As drawn | Proposed | Why. Include added and removed parts.
 4. **Before/after** stability summary: worst case, median, crossover range.
 5. **Plots:** Bode of the worst corners, the key transients, and protection timing with vs without the hardware path.
-6. **Constraints for firmware and other blocks** that the simulation revealed, e.g. a DAC code that must be clamped, or a protection that must stay armed.
-7. **Limits of the model:** what was not simulated, and what to verify on the bench.
+6. **Constraints for firmware and other blocks** that the simulation shows. Examples: a DAC code that must be clamped, a protection that must stay armed.
+7. **Limits of the model:** what you did not simulate, and what to verify on the bench.
 
 ## 7. Done checklist
 
