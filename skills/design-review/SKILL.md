@@ -5,20 +5,20 @@ description: Run every scripted check on a KiCad 10 schematic and PCB into one f
 
 # Design review (KiCad 10+)
 
-Use this skill to review a schematic, a PCB or both: your own board before a gate, or someone else's board. It
-separates what can be checked mechanically from what needs judgment:
+Review a schematic, a PCB or both: your own board before a gate, or someone else's board.
 
-1. **`scripts/review.py`** runs every scripted check of the kit on the project and writes one findings file,
+
+1. **`scripts/review.py`** runs every scripted check of the kit on the project. It writes one findings file,
    with a severity, location, rule and tool for each finding. It also lists every check that could not run.
-2. **The `board-reviewer` agent** (synced by the kit into `.claude/agents/`) starts from that
-   file. It triages each scripted finding as confirmed, false positive or needs data. Then it reviews what scripts
+2. **The `board-reviewer` agent** (synced by the kit into `.claude/agents/`) starts from that file.
+   It triages each scripted finding as confirmed, false positive or needs data. Then it reviews what scripts
    can't judge: each IC against its datasheet, ratings against the voltage ladder, protection, layout intent.
 
 Scripts find patterns and miss intent. The agent reads datasheets but tires on 700 pins. Together they cover more
 than either alone. The seeded-defect eval (§5) says how much.
 
-The scripts read and write KiCad 10 files only and need the `core` bundle (they run the other skills'
-tools). `review.py` itself needs no KiCad: ERC, DRC and the netlist export are added when `kicad-cli` is found.
+The scripts read and write KiCad 10 files only. They need the `core` bundle (they run the other skills' tools).
+`review.py` itself needs no KiCad. It adds ERC, DRC and the netlist export when it finds `kicad-cli`.
 
 ## 1. Workflow
 
@@ -27,23 +27,25 @@ python3 scripts/review.py <project dir | .kicad_pro> --voltage VBAT=12.6 --volta
 #   -> review_exports/<board>/review/{findings.json, review.md, netlist.net, <gate>.json}
 ```
 
-1. **Give the supply voltages the names don't say.** `+3V3`, `5V`, `12V_IN`, `VBUS` and `_<V>V` net classes are
-   read automatically; a battery or motor bus (`VBAT`, `VM`) isn't. The `unknown` note lists supply nets without a
-   voltage. Rating, orientation and divider checks skip them. Use the **maximum** voltage (a charged battery, a
-   mis-set charger), not the nominal one.
-2. **Run `review.py`.** In a `hardware-project` repo, `export_review.py` runs it into the review package.
-   `--fail-on MAJOR` turns it into a CI gate; by default it only reports. A release gate also needs
-   `--require all` (or the steps it depends on, e.g. `--require erc,library,rules`): it fails when a required
-   check did not complete. Without it, a check that broke reports zero findings and the gate passes.
+1. **Give the supply voltages the names don't say.**
+   - `review.py` reads `+3V3`, `5V`, `12V_IN`, `VBUS` and `_<V>V` net classes automatically. It does not read a battery or motor bus (`VBAT`, `VM`).
+   - The `unknown` note lists supply nets without a voltage. Rating, orientation and divider checks skip them.
+   - Use the **maximum** voltage (a charged battery, a mis-set charger), not the nominal one.
+2. **Run `review.py`.**
+   - In a `hardware-project` repo, `export_review.py` runs it into the review package.
+   - By default it only reports. `--fail-on MAJOR` turns it into a CI gate.
+   - A release gate also needs `--require all` (or the steps it depends on, e.g. `--require erc,library,rules`).
+     It fails when a required check did not complete. Without it, a check that broke reports zero findings and the gate passes.
 3. **Ask for the review**: "review the schematic and PCB" uses the `board-reviewer` agent. The agent reads
-   `findings.json` first, then the netlist, then the datasheets, then the images.
-4. **Close each finding**: fix it, or record an accepted deviation as a decision (`hardware-project`). A false
-   positive you'll see again goes into the issue tracker as a rule correction, so the check improves.
+   `findings.json`, the netlist, the datasheets and the images, in that order.
+4. **Close each finding**: fix it, or record an accepted deviation as a decision (`hardware-project`).
+   Report a recurring false positive in the issue tracker as a rule correction, so the check improves.
 
-**Before layout**, a schematic alone can be reviewed: with `kicad-cli`, `review.py` exports the netlist and runs the
-schematic checks and ERC; or pass a netlist with `--netlist`. Without a board there are no positions, so the
-decoupling-distance check is skipped. A placed board that is not routed yet takes `--allow-unrouted`: unconnected
-items are then not findings (passed on to `pcb_rules.py check`). Shorts and clearance violations still are.
+**Before layout**, review a schematic alone:
+- With `kicad-cli`, `review.py` exports the netlist and runs the schematic checks and ERC. Or pass a netlist with `--netlist`.
+- Without a board (no positions), the decoupling-distance check is skipped.
+- For a placed, unrouted board, add `--allow-unrouted`. Unconnected items are then not findings (passed on to `pcb_rules.py check`).
+  Shorts and clearance violations still are.
 
 ## 2. What runs
 
@@ -58,21 +60,28 @@ items are then not findings (passed on to `pcb_rules.py check`). Shorts and clea
 | blocks | `reference-block/refblock.py check` for every `*.block.json` | board, blocks |
 | stock | `hardware-project/jlc_stock.py` | `--bom`, network |
 
-Each step ends with a status in `findings.json` (`checks`) and at the top of `review.md`, kept apart from finding
-severity: `completed`, `partial` (DRC without `kicad-cli`, or assembly, could not run), `failed` (the tool broke,
-e.g. `kicad-cli` exited non-zero), `missing_inputs` (no schematic, no board, no `.kicad_pro`) or `skipped`
-(`--skip`, or stock without `--bom`). Only completed steps are listed as run. Every run works in an empty folder and
-then replaces the last run's reports, so an old clean `erc.json` can't stand in for an ERC that failed.
+Each step ends with a status in `findings.json` (`checks`) and at the top of `review.md`, apart from finding severity:
+- `completed`;
+- `partial`: DRC without `kicad-cli`, or assembly, could not run;
+- `failed`: the tool broke, e.g. `kicad-cli` exited non-zero;
+- `missing_inputs`: no schematic, no board, no `.kicad_pro`;
+- `skipped`: `--skip`, or stock without `--bom`.
 
-Severity in the findings: shorts, clearance and anything below the fab minimum are BLOCKER, and so is a part with
-pads outside the board outline (its copper and holes still go into the Gerbers and the drill file). Other hard gates
-are MAJOR. House-style geometry (`pcb-design-rules` §2.3), the teardrop gates (yield, not a fab requirement) and soft
-gates are MINOR. Mixed part orientation is a NOTE (deliberate rotations are common). A step that couldn't run is a
-NOTE with the reason. Courtyard overlaps shallower than 0.01 mm aren't counted, as KiCad's DRC doesn't count them.
+Only completed steps are listed as run. Every run works in an empty folder, then replaces the last run's reports.
+So an old clean `erc.json` can't stand in for an ERC that failed.
+
+Severity in the findings:
+- BLOCKER: shorts, clearance, anything below the fab minimum.
+  Also a part with pads outside the board outline: its copper and holes still go into the Gerbers and the drill file.
+- MAJOR: other hard gates.
+- MINOR: house-style geometry (`pcb-design-rules` §2.3), the teardrop gates (yield, not a fab requirement) and soft gates.
+- NOTE: mixed part orientation (deliberate rotations are common), and a step that couldn't run, with the reason.
+
+Courtyard overlaps shallower than 0.01 mm aren't counted, as KiCad's DRC doesn't count them.
 Calibrated on the first real board review (issue #21).
 
-**Boards set up outside the kit's conventions** report the conventions as findings: net classes not in the
-standard set, teardrops not turned on, a stack-up template that doesn't match. Run `pcb_rules.py apply` and
+**Boards set up outside the kit's conventions** report the conventions as findings.
+Examples: net classes not in the standard set, teardrops not turned on, a stack-up template that doesn't match. Run `pcb_rules.py apply` and
 `netclasses.py apply`, or read those findings as "not set up this way", not as defects.
 
 ## 3. Scripted schematic checks (`checks.py`)
@@ -89,14 +98,17 @@ standard set, teardrops not turned on, a stack-up template that doesn't match. R
 | `test_points` | NOTE | supply and ground nets without a test point | `hardware-project` (test access; IPC-2221C §3.6, §10.2.3) |
 | `unknown` | NOTE | supply nets with no known voltage | §1 |
 
-They rely on names and types the design states: pin electrical types (power_in, open_collector) from the symbols,
-net names for I2C and voltages, ratings in the value or a `Voltage` field. A design that doesn't state them gets
-fewer findings, not wrong ones; the NOTEs say what was skipped. **Add a `Voltage` field to capacitors and power
-parts**: it costs nothing and turns on the rating checks.
+The checks rely on what the design states:
+- pin electrical types (power_in, open_collector) from the symbols;
+- net names for I2C and voltages;
+- ratings in the value or a `Voltage` field.
+
+A design that doesn't state them gets fewer findings, not wrong ones. The NOTEs say what was skipped.
+**Add a `Voltage` field to capacitors and power parts**: it costs nothing and turns on the rating checks.
 
 ## 4. What only the reviewer can check
 
-The agent's method is `.claude/agents/board-reviewer.md`; it covers, at least:
+The agent's method is `.claude/agents/board-reviewer.md`. It covers, at least:
 
 - **Each IC against its datasheet**: every pin's net against the pin table, the recommended application circuit
   (values, not just presence), strap pins, unused pins, exposed pads.
@@ -123,12 +135,14 @@ python3 evals/review_defects.py score work/rd/manifest.json --report agent-revie
 - power pin open;
 - divider over range.
 
-It runs the scripted checks on the clean board and the seeded one. `score` grades any review against the planted
-defects, including the agent's markdown report. A defect counts only when a finding of the expected check (in a
-report: a line in that check's terms, e.g. "decoupling" or "pull-up") names the part or net; naming the part for
-another reason earns nothing. In `run`, a finding the clean board already has earns nothing either, and findings
-that are new on the seeded board but match no defect are listed as unexpected, for triage. The result lists the
-kinds this board had a target for.
+`run` runs the scripted checks on the clean board and the seeded one.
+`score` grades any review against the planted defects, including the agent's markdown report:
+- A defect counts only when a finding of the expected check names the part or net.
+  In a report: a line in that check's terms, e.g. "decoupling" or "pull-up".
+- A finding that names the part for another reason earns nothing.
+- In `run`, a finding the clean board already has earns nothing.
+- `run` lists findings that are new on the seeded board but match no defect as unexpected, for triage.
+- The result lists the kinds this board had a target for.
 
 Measured 2026-11-20 (scored with the earlier rule, which credited any finding that named the part):
 
@@ -137,20 +151,23 @@ Measured 2026-11-20 (scored with the earlier rule, which credited any finding th
 | Robot controller, 3S LiPo (board + schematic, VBAT 12.6 V) | 6 | 6 | 8: four 25 V capacitors at 12.6 V (DC-bias check), four connectors without ESD parts |
 | Three-phase motor driver (board; Vdrive given as 12 V, an ASSUMPTION for the run) | 5 | 5 | 8: one supply pin 10.4 mm from its capacitor, an open-collector POWER_GOOD without pull-up, six connectors |
 
-The scripted recall is partly circular: the seeds are the kinds of defect the checks look for. It shows the checks
-work on real boards, not only on synthetic ones. **The useful number is the agent's**: seed a board, have the
-agent review the seeded copy, and `score --report` its output. Its misses show where the method or the rules need
-work. That run costs model time and hasn't been done here.
+The scripted recall is partly circular: the seeds are the kinds of defect the checks look for.
+It shows the checks work on real boards, not only on synthetic ones. **The useful number is the agent's**:
+1. Seed a board.
+2. Have the agent review the seeded copy.
+3. `score --report` its output.
+
+Its misses show where the method or the rules need work. That run costs model time and hasn't been done here.
 
 ## 6. Limits
 
-- **Patterns, not understanding.** I2C is found by name; supply voltages by name, class or override; dividers by
-  topology; diode direction by pin names or the pad-1 convention. Anything named or typed unusually is skipped.
+- **Patterns, not understanding.** I2C is found by name; supply voltages by name, class or override.
+  Dividers are found by topology; diode direction by pin names or the pad-1 convention. Anything named or typed unusually is skipped.
   The NOTEs list what was skipped, and the agent reads past the patterns.
 - **Netlist parser**: written to KiCad's S-expression netlist format and tested on a hand-written netlist.
   `kicad-cli`'s own export was not available where this skill was built: check the first real one.
 - **One board at a time**, KiCad 10 files only (re-save older ones in KiCad 10). Altium projects: import with
-  `kicad-cli pcb import` (`reference-block`); schematics from other tools are not covered.
+  `kicad-cli pcb import` (`reference-block`). Schematics from other tools are not covered.
 - **No simulation here**: loop stability, transients and protection timing are `circuit-simulation`'s.
 
 ## 7. Checklist
@@ -170,7 +187,7 @@ work. That run costs model time and hasn't been done here.
   - [AN4488] / [AN5093] ST, *Getting started with STM32F4 / G4 hardware development* (BOOT0, VCAP);
   - [SLUA887A] TI bootstrap note and [VISHAY-BIAS] (MLCC DC bias);
   - [LF-SMBJ] Littelfuse SMBJ datasheet (TVS standoff).
-- KiCad 10 file formats: pads carry `pinfunction` and `pintype` when the board was updated from a schematic (read
-  from a real motor-driver board); the schematic's embedded `lib_symbols` carry pin names and types (read from a
-  real robot-controller schematic).
+- KiCad 10 file formats:
+  - Pads carry `pinfunction` and `pintype` when the board was updated from a schematic (read from a real motor-driver board).
+  - The schematic's embedded `lib_symbols` carry pin names and types (read from a real robot-controller schematic).
 - Measurements in §5: `review_defects.py run` on the two boards in the table, 2026-11-20.
