@@ -1,0 +1,37 @@
+name: release-please
+
+# release-please reads the Conventional Commits on `main`, keeps a release PR open with the next VERSION and
+# CHANGELOG, and on merge tags the release (vX.Y.Z). With the FOREST_RELEASER_APP_ID app configured, the release
+# is published with an app token, so it starts sync.yml; without it, GITHUB_TOKEN is used and sync.yml is run by hand.
+# Third-party actions are pinned to a full commit SHA, with the version in a trailing comment.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write        # tags, releases and the release PR's commits
+  pull-requests: write   # open and update the release PR
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    name: Prepare release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: token
+        if: vars.FOREST_RELEASER_APP_ID != ''
+        with:
+          app-id: ${{ vars.FOREST_RELEASER_APP_ID }}
+          private-key: ${{ secrets.FOREST_RELEASER_APP_PRIVATE_KEY }}
+      - name: Run release-please
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        with:
+          token: ${{ steps.token.outputs.token || github.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json

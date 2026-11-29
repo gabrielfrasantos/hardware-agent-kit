@@ -1,205 +1,168 @@
-# hardware-design-skills
+# hardware-agent-kit
 
-[![ci](https://github.com/gabrielfrasantos/hardware-design-skills/actions/workflows/ci.yml/badge.svg)](https://github.com/gabrielfrasantos/hardware-design-skills/actions/workflows/ci.yml)
-[![release](https://img.shields.io/github/v/release/gabrielfrasantos/hardware-design-skills?sort=semver)](https://github.com/gabrielfrasantos/hardware-design-skills/releases)
+[![ci](https://github.com/gabrielfrasantos/hardware-agent-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/gabrielfrasantos/hardware-agent-kit/actions/workflows/ci.yml)
+[![release](https://img.shields.io/github/v/release/gabrielfrasantos/hardware-agent-kit?sort=semver)](https://github.com/gabrielfrasantos/hardware-agent-kit/releases)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![KiCad 10+](https://img.shields.io/badge/KiCad-10%2B-314cb0)
 
-**Sourced design rules and tested tools that let an AI agent design electronics in KiCad 10, from requirements to
-fab files, without guessing.**
+Vendor-neutral rules, agents and skills for AI coding assistants on KiCad 10 board projects, synced to Claude Code
+and GitHub Copilot. Same layout as [embedded-agent-kit](https://github.com/embedded-pro/embedded-agent-kit).
 
-An agent asked to lay out a buck converter or pick decoupling will produce something plausible. Plausible isn't
-good enough for a board: a wrong rule costs a respin. This repository gives the agent two things it lacks:
+- **Sourced rules.** Each number cites its source (datasheet, app note, standard or fab page, by document ID and
+  section), or is marked *derived* with the arithmetic, *rule of thumb* or *house style*.
+- **Tested tools.** Python scripts read and write `.kicad_sch` / `.kicad_pcb` and call `kicad-cli`. They run the
+  same in an agent session, a terminal and CI.
 
-1. **Rules it can follow and you can check.** Every number cites its source (datasheet, app note, standard or fab
-   capability page, by document ID and section). If a number has no source, it is marked *derived* with the
-   arithmetic shown, or labelled *rule of thumb* or *house style*. Rules are vendor-neutral: they tell you which
-   datasheet parameter to look up instead of copying one part family's value.
-2. **Tools that work on real KiCad files.** Python scripts read and write `.kicad_sch` / `.kicad_pcb` directly and
-   call `kicad-cli`. They generate the schematic, assign MCU pins, place parts, size net classes, set fab rules,
-   copy vendor layouts, run gates and review the design. They run the same in an agent session, in a terminal and
-   in CI.
+| Path | Content |
+|---|---|
+| `rules/shared.md` | Shared AGENTS.md sections. Synced into each board repo between `hw-shared:begin`/`hw-shared:end`. |
+| `rules/repo-template.md` | *Domain*, *Build*, *Exceptions* skeleton for a new board repo. |
+| `agents/<name>/` | One agent: `body.md` (vendor-neutral) and one `<vendor>.yml` header per vendor. |
+| `skills/<name>/` | One skill: `SKILL.md`, plus `scripts/`, `profiles/` or `templates/`. Synced to `.claude/skills/`, which Claude Code and Copilot both read. |
+| `bundles.json` | Agent and skill groups a board repo can enable. |
+| `action.yml` | `verify` action. Board repos pin it by commit SHA. |
+| `templates/agents.yml` | Board-repo workflow that runs `verify`. `sync --ref` writes it, pinned to a release. |
+| `adapters/<vendor>.py` | `build` writes `dist/<vendor>/`; `sync` copies it into a board repo (`.claude/agents/`, `.github/agents/`). |
+| `dist/` | Generated. Do not edit. |
+| `scripts/hardware_agent_kit.py` | `build [--check]`, `sync <dir> [--bundles a,b] [--name N] [--ref SHA --tag T]`, `verify <dir>`. |
+| `examples/stepper-ble/` | Worked example board. CI syncs the kit into it and runs every gate. |
+| `evals/` | Eval harness: runs a board repo's cases with and without the kit. |
+| `docs/design.md` | Plan and decisions (D1, D2, ...). |
 
-The skills are not tied to a particular board, MCU family or vendor.
+Board repos get plain files, not plugins: a Claude Code plugin enabled in a repository's settings does not install
+itself and is not added in cloud sessions. Plain files work everywhere (D38).
+
+## Bundles and skills
+
+| Bundle | Skill | Covers |
+|---|---|---|
+| `core` | [`hardware-project`](skills/hardware-project/SKILL.md) | Scaffold, requirements traced to firmware, decisions, gates, review/BOM/stock/fab/release exports, visual diffs |
+| | [`design-review`](skills/design-review/SKILL.md) | Every scripted check in one findings file, for the `board-reviewer` agent |
+| | [`schematic-capture`](skills/schematic-capture/SKILL.md) | Schematic as Python, deterministic build, netlist-against-intent checks |
+| | [`pcb-design-rules`](skills/pcb-design-rules/SKILL.md) | Fab rules (JLCPCB, Seeed), teardrops, stack-up, shorts, geometry, copper, silk gates |
+| | [`pcb-copper`](skills/pcb-copper/SKILL.md) | Standard net classes sized by current and voltage (IPC-2152 / IPC-2221) |
+| | [`pcb-placement`](skills/pcb-placement/SKILL.md) | Board from schematic headless, placement around locked anchors, assembly gate, MCU pin assignment |
+| | [`pcb-routing`](skills/pcb-routing/SKILL.md) | Freerouting for the non-critical nets, headless |
+| | [`reference-block`](skills/reference-block/SKILL.md) | Copy a vendor's layout block and check it stays intact |
+| `circuits` | [`mcu-circuit-design`](skills/mcu-circuit-design/SKILL.md) | Supplies, decoupling, reset/boot, clocks, debug, GPIO protection, ESD |
+| | [`power-circuit-design`](skills/power-circuit-design/SKILL.md) | Input protection, rails, bridges, gate drive, current sense, thermal |
+| | [`analog-circuit-design`](skills/analog-circuit-design/SKILL.md) | Op-amps, references, ADC drive, sensor front ends |
+| | [`circuit-simulation`](skills/circuit-simulation/SKILL.md) | ngspice + Python suite: stability, corners, transients, report |
+| `layout` | [`power-pcb-layout`](skills/power-pcb-layout/SKILL.md) | Hot loops, gate drive, high-current copper, Kelvin sense, isolation |
+| | [`rf-layout`](skills/rf-layout/SKILL.md) | 2.4 GHz radios: 50 Ω lines, matching, antennas, certification |
+| | [`high-speed-digital-layout`](skills/high-speed-digital-layout/SKILL.md) | QSPI, SDRAM, DDR, SD/eMMC, displays, cameras, clocks |
+| | [`interface-layout`](skills/interface-layout/SKILL.md) | USB, USB-C/PD, CAN, RS-485, Ethernet, connector ESD, shielding |
+
+`core` also holds the `board-reviewer` agent. Its scripts share `pcb-design-rules/scripts` (D13), so sync `core` with
+any other bundle.
 
 ## Workflow
 
 ```mermaid
 flowchart LR
   R[Requirements<br/>hardware-project] --> S[Schematic as code<br/>schematic-capture]
-  S --> C[Circuit rules<br/>mcu / power / analog]
+  S --> C[Circuit rules<br/>circuits bundle]
   C --> SIM[Simulation<br/>circuit-simulation]
   SIM --> P[Placement and pins<br/>pcb-placement]
   P --> N[Net classes, fab rules<br/>pcb-copper, pcb-design-rules]
-  N --> L[Routing rules<br/>power / RF / high-speed / interface]
+  N --> L[Routing rules<br/>layout bundle]
   L --> AR[Autoroute the rest<br/>pcb-routing]
-  AR --> G[Gates: DRC, geometry, copper, assembly]
-  G --> RV[Design review<br/>design-review + board-reviewer]
+  AR --> RV[Review<br/>design-review + board-reviewer]
   RV --> F[Fab and assembly files<br/>hardware-project]
-  V[Vendor reference layouts<br/>reference-block] -.-> P
+  V[Vendor layouts<br/>reference-block] -.-> P
 ```
 
-Each phase ends at a gate the owner signs off. Requirements are traced to the firmware, and every decision is
-logged.
+Each phase ends at a gate the owner signs off.
 
-## Skills
+## Add a board repo
 
-| Area | Skill | What it does |
-|---|---|---|
-| Project | [`hardware-project`](plugins/hardware-design/skills/hardware-project/SKILL.md) | Scaffolds a board repo (requirements traced to firmware, decision log, phase plan, reviewer agent). Checks traceability. Exports the review package, BOM, JLCPCB stock check, fab files, release package and visual diffs |
-| Review | [`design-review`](plugins/hardware-design/skills/design-review/SKILL.md) | Runs every scripted check on a schematic or PCB in one command: decoupling, pull-ups, straps, voltage ratings, polarity, connector ESD, ERC/DRC, fab, geometry, net classes, assembly. A read-only reviewer agent then triages the findings against the datasheets |
-| Schematic | [`schematic-capture`](plugins/hardware-design/skills/schematic-capture/SKILL.md) | Writes the schematic as Python and builds it into KiCad 10 the same way every time. Checks the netlist against intent, proves that drawing-only changes leave the circuit alone, and checks symbols against footprints and BOM fields |
-| Circuits | [`mcu-circuit-design`](plugins/hardware-design/skills/mcu-circuit-design/SKILL.md) | Covers everything around any MCU: supplies, decoupling, reset/boot, clocks, debug, GPIO protection, ESD |
-| | [`power-circuit-design`](plugins/hardware-design/skills/power-circuit-design/SKILL.md) | Covers input protection, buck/LDO rails, H-bridge and three-phase stages, gate drive, bus capacitors, current sensing, snubbers and thermal design |
-| | [`analog-circuit-design`](plugins/hardware-design/skills/analog-circuit-design/SKILL.md) | Covers op-amps, references, ADC drive and sensor front ends: protection, noise, stability |
-| | [`circuit-simulation`](plugins/hardware-design/skills/circuit-simulation/SKILL.md) | Builds an ngspice + Python suite from the schematic: loop stability, corners, transients, protection, noise, and a report |
-| Layout | [`pcb-placement`](plugins/hardware-design/skills/pcb-placement/SKILL.md) | Builds or updates the board from the schematic without KiCad's window, places unlocked parts around the owner's locked anchors with simulated annealing, gates the result against assembly rules, and assigns MCU pins from the placement |
-| | [`pcb-routing`](plugins/hardware-design/skills/pcb-routing/SKILL.md) | Autoroutes the non-critical nets with Freerouting, headless: writes the board as a Specctra DSN (no pcbnew), runs the router, adds its tracks and vias back |
-| | [`pcb-copper`](plugins/hardware-design/skills/pcb-copper/SKILL.md) | Applies one standard net-class set (`PWR_4A`, `GND`, `DIFF_90`, `RF_50`, …). Sizes widths from current and clearances from voltage (IPC-2152 / IPC-2221) |
-| | [`pcb-design-rules`](plugins/hardware-design/skills/pcb-design-rules/SKILL.md) | Sets board rules from fab profiles (JLCPCB, Seeed), turns on teardrops, records the stack-up, and gates shorts, clearance, geometry and copper. Keeps the silkscreen to readable references only |
-| | [`power-pcb-layout`](plugins/hardware-design/skills/power-pcb-layout/SKILL.md) | Covers hot loops, gate drive, high-current copper, Kelvin sensing, thermal and isolation |
-| | [`rf-layout`](plugins/hardware-design/skills/rf-layout/SKILL.md) | Covers 2.4 GHz radios (BLE, 802.15.4, Wi-Fi), chip-down or module: 50 Ω lines, matching, antennas, coexistence, certification |
-| | [`high-speed-digital-layout`](plugins/hardware-design/skills/high-speed-digital-layout/SKILL.md) | Covers QSPI, SDRAM, DDR, SD/eMMC, RGB/MIPI/LVDS displays, cameras and clocks |
-| | [`interface-layout`](plugins/hardware-design/skills/interface-layout/SKILL.md) | Covers USB, USB-C/PD, CAN, RS-485, Ethernet, isolated buses, connector ESD and shielding |
-| | [`reference-block`](plugins/hardware-design/skills/reference-block/SKILL.md) | Copies a vendor's proven layout block (RF corner, NFC coil, power stage) onto your board, maps parts and nets, and checks the block stays intact |
+The kit keeps no list of board repos. Each board repo owns its adoption: its bundles are in its own
+`.hardware-agent-kit.json`.
 
-## Install
+1. Sync the kit, with the commit SHA and tag of the latest kit release:
+   ```bash
+   python3 <kit>/scripts/hardware_agent_kit.py sync ../my-board --bundles core,circuits,layout --name my-board --ref <sha> --tag <tag>
+   ```
+   This writes the skills, the agents, `.hardware-agent-kit.json`, `.github/workflows/agents.yml`, `CLAUDE.md` and,
+   if missing, `AGENTS.md`.
+2. Scaffold the project files. This fills the placeholders in the AGENTS.md repo sections:
+   ```bash
+   cd ../my-board && python3 .claude/skills/hardware-project/scripts/scaffold.py . --name my-board \
+       --title "my-board: what it is" --firmware owner/my-firmware --fab jlcpcb --layers 4
+   ```
+3. Commit the result. `pip install -r .claude/skills/requirements.txt` installs the Python packages.
 
-The skills are packaged as a [Claude Code](https://code.claude.com) plugin marketplace (`hardware-skills`, one
-plugin: `hardware-design`).
+Existing board repo on the old plugin: delete `enabledPlugins` and `extraKnownMarketplaces` from
+`.claude/settings.json`, delete `.claude/agents/<board>-board-reviewer.md`, then do step 1. Move the board-specific
+rules from the old AGENTS.md into *Domain* and *Exceptions*.
 
-```
-/plugin marketplace add gabrielfrasantos/hardware-design-skills
-/plugin install hardware-design@hardware-skills
-```
-
-Skills load when a task matches their description. To call one by name, use e.g.
-`/hardware-design:pcb-placement`. Releases are tagged `vX.Y.Z` (see the [changelog](CHANGELOG.md)). To update, run
-`/plugin marketplace update hardware-skills`.
-
-**For a whole team:** from the board repo's root, run this once and commit the `.claude/settings.json` it writes:
-
-```bash
-claude plugin marketplace add gabrielfrasantos/hardware-design-skills --scope project
-```
-
-**Other agents and plain use:** each skill is a `SKILL.md` (Markdown with YAML front matter) plus `scripts/`. The
-rules-only skills (`*-circuit-design`, `*-layout`, `circuit-simulation`) are self-contained: zip the folder for
-claude.ai, or point any agent that reads Agent Skills at it. The scripts are ordinary command-line tools with
-`--help`. They don't need an agent.
-
-## Quick start
-
-The flow for a new board, as commands. In an agent session, ask for each step in words ("scaffold a board repo for a
-motor controller", "review the board"), and the matching skill runs the same scripts. `$HW` is the absolute path
-of `plugins/hardware-design/skills` in a checkout of this repository, so the commands still work after `cd` into the
-board repo.
-
-```bash
-HW="$(pwd)/plugins/hardware-design/skills"   # run from the root of this repository's checkout
-
-# 1. A board repo with requirements, decisions, phase gates and a reviewer agent
-python3 $HW/hardware-project/scripts/scaffold.py ../my-board --name my-board --title "my-board: what it is" \
-        --firmware owner/my-firmware --fab jlcpcb --layers 4
-cd ../my-board            # then create hardware/my-board/my-board.kicad_pro in KiCad
-
-# 2. Schematic as code, checked against the intended netlist
-python3 $HW/schematic-capture/scripts/schgen.py build scripts/schgen/config.py
-python3 $HW/schematic-capture/scripts/schgen.py check scripts/schgen/config.py
-
-# 3. Net classes and fab rules on the KiCad project
-python3 $HW/pcb-copper/scripts/netclasses.py apply hardware/my-board/my-board.kicad_pro
-python3 $HW/pcb-design-rules/scripts/pcb_rules.py apply hardware/my-board/my-board.kicad_pro --fab jlcpcb --netclasses
-
-# 4. Board from the schematic (no KiCad window needed), placement around your locked anchors, then the gates
-python3 $HW/pcb-placement/scripts/sync.py hardware/my-board/my-board.kicad_pcb
-python3 $HW/pcb-placement/scripts/place.py optimize hardware/my-board/my-board.kicad_pcb
-python3 $HW/pcb-placement/scripts/place.py gate hardware/my-board/my-board.kicad_pcb
-python3 $HW/pcb-routing/scripts/route.py run hardware/my-board/my-board.kicad_pcb --fetch --skip-nets 'GND|VM'   # after the critical nets
-python3 $HW/pcb-design-rules/scripts/pcb_rules.py check hardware/my-board/my-board.kicad_pcb --report pcb-quality.md
-
-# 5. Review everything into one findings file, then export for the fab
-python3 $HW/design-review/scripts/review.py hardware/my-board --voltage VBAT=12.6
-python3 $HW/hardware-project/scripts/export_jlcpcb.py
-```
-
-The generated `AGENTS.md` (imported by `CLAUDE.md`) lists every command and which skill covers each part of the
-work.
+Later syncs read the bundles from `.hardware-agent-kit.json`. `sync.yml` finds each repository the sync app can reach
+that has that file, and opens one PR per board repo. That PR also rewrites `agents.yml`, pinned to the new release.
+Do not edit `agents.yml` in a board repo.
 
 ## Worked example
 
-[`examples/stepper-ble`](examples/stepper-ble/README.md) is a public board designed end to end with these skills: a
-24 V stepper driver (DRV8711, eight external FETs) with Bluetooth LE (STM32WB55CG, PCB antenna) on JLCPCB 4-layer.
-It has a schematic as code, the parts chosen from JLCPCB stock, the placement and MCU pin map, and every gate and the
-design review run on it. It is placed but not routed. CI rebuilds its schematic and runs every gate on it with
-KiCad 10 on each pull request, so the claims above can be checked on a board anyone can open.
+[`examples/stepper-ble`](examples/stepper-ble/README.md): a 24 V stepper driver (DRV8711, eight external FETs) with
+Bluetooth LE (STM32WB55CG, PCB antenna) on JLCPCB 4-layer, designed with these skills only. Placed, not routed. CI
+syncs the kit into it, rebuilds its schematic and runs every gate with KiCad 10.
 
 ## Requirements
 
 | For | Needs |
 |---|---|
 | The tools | Python 3.10+, `pip install -r requirements.txt` (shapely, numpy, scipy, matplotlib) |
-| DRC, ERC, netlists, imports, exports | KiCad **10 or later** (`kicad-cli`). Older files are refused: open and save them in KiCad 10 first |
+| DRC, ERC, netlists, imports, exports | KiCad **10 or later** (`kicad-cli`). Older files are refused |
 | `circuit-simulation` | ngspice |
+| `pcb-routing` | Java 25, Freerouting |
 | `jlc_stock.py`, `fetch_datasheet.py` | Network access (JLCPCB/LCSC) |
-| The test suite | None of the above beyond Python: tests use synthetic KiCad 10 files |
+| The test suite | Python only: the tests use synthetic KiCad 10 files |
 
 ## How it's checked
 
-- **Sources.** Each skill ends with its references.
-  [`docs/research/best-practices-audit.md`](docs/research/best-practices-audit.md) audits the skills against
-  primary sources and records what changed as a result.
-- **Tests.** Every script has self-tests. CI runs them, a lint and the plugin validator on every pull request.
-- **KiCad in CI.** The `example-board` job installs KiCad 10 with
-  [kicad-bot](https://github.com/embedded-pro/kicad-bot) (ERC and DRC), rebuilds the example's schematic, checks it is
-  the same circuit as the committed one, and runs every gate on the board.
-- **Real boards.** The tools were measured on real boards (a power supply, a 50 V motor driver and a
-  battery-powered robot controller). Each skill says what was measured, on what kind of board, and what wasn't.
-- **Evals.** [`evals/`](evals/README.md) is a generic harness. It runs a board repo's own eval cases with and
-  without the skills, scores the results against the owner's work, and plants known defects to score a review.
-  Cases live in the board repos, not here.
+- **Sources.** Each skill ends with its references. [`docs/research/best-practices-audit.md`](docs/research/best-practices-audit.md)
+  audits the skills against primary sources.
+- **Tests.** Each script has self-tests. CI runs them, a lint, `build --check` and a sync-and-verify of a consumer.
+- **KiCad in CI.** The `example-board` job installs KiCad 10 with [kicad-bot](https://github.com/embedded-pro/kicad-bot),
+  syncs the kit into the example, rebuilds its schematic, checks it is the committed circuit, and runs every gate.
+- **Real boards.** The tools were measured on a power supply, a 50 V motor driver and a robot controller. Each skill
+  says what was measured and what was not.
+- **Evals.** [`evals/`](evals/README.md) scores a board repo's cases with and without the kit, and plants known
+  defects to score a review.
 
-## Status and limits
+## Limits
 
-Version 0.x. The rules and tools are usable. The plan and its open phases are in [`docs/design.md`](docs/design.md).
-Known limits:
+- KiCad 10+ only. No `pcbnew` (SWIG) code.
+- Fab profiles: JLCPCB and Seeed. Assembly rules: JLCPCB. Another fab needs a profile in `pcb-design-rules/profiles/`.
+- RF rules: 2.4 GHz only.
+- The designer routes the critical nets. `pcb-routing` follows clearance and width, not the house style: expect hand tidying.
+- `sync.py` (*Update PCB from Schematic*, headless) refuses to replace a back-side footprint. It leaves outline,
+  zones and net classes to other tools.
+- Some IPC values come from secondary sources until the standards are checked. Each skill marks them.
 
-- KiCad 10+ only. No KiCad 8/9 support, and no `pcbnew` (SWIG) code.
-- Fab profiles exist for JLCPCB and Seeed only. Assembly rules exist for JLCPCB only. Other fabs need a profile in
-  `pcb-design-rules/profiles/`.
-- The RF rules cover 2.4 GHz only.
-- Routing critical nets stays with the designer. `pcb-routing` autoroutes only the rest, with Freerouting (Java 25),
-  and its result follows clearance and width, not the house style: expect hand tidying.
-- `kicad-cli` has no *Update PCB from Schematic*; `pcb-placement`'s `sync.py` does it headless. It adds, updates,
-  replaces and removes footprints and pad nets, matched to symbols by their link. It refuses to replace a footprint
-  on the back side, and leaves outline, zones, net classes and copper on renamed nets (`pcb-design-rules`'
-  `orphan_copper_nets`) to other tools or KiCad. The example board was first built with a short `pcbnew` script;
-  `sync.py` reproduces it byte for byte (`pcb-placement` §0).
-- Some IPC values are transcribed from secondary sources until the standards themselves are checked. Each skill
-  marks which ones.
+## Change a rule, agent or skill
 
-## Repository layout
+1. Edit `rules/`, `agents/` or `skills/`.
+2. Run `python3 scripts/hardware_agent_kit.py build`. Changed `rules/shared.md`: also run
+   `python3 scripts/hardware_agent_kit.py sync examples/stepper-ble`.
+3. Run the checks in [CONTRIBUTING.md](CONTRIBUTING.md).
+4. Write Conventional Commit messages (`feat(pcb-copper): ...`, `fix: ...`, `feat!: ...`). Do not edit `VERSION`.
+5. Merge the release PR (see *Release*). `sync.yml` opens one PR per board repo.
 
-```
-.claude-plugin/marketplace.json        marketplace "hardware-skills"
-plugins/hardware-design/
-├── .claude-plugin/plugin.json         plugin "hardware-design"
-├── agents/board-reviewer.md           read-only reviewer agent
-└── skills/<skill>/                    SKILL.md, plus scripts/ and profiles/ where the skill has tools
-docs/design.md                         plan and decisions (D1, D2, ...)
-docs/research/                         audits and research notes
-evals/                                 generic eval harness
-```
+## Add a vendor
 
-## Contributing
+1. Add `adapters/<vendor>.py` with `build(kit)` and `sync(kit, repo_dir, bundles)`.
+2. Add it to `ADAPTERS` in `scripts/hardware_agent_kit.py`.
+3. Add `agents/<name>/<vendor>.yml` for each agent.
 
-Security issues: see [SECURITY.md](SECURITY.md).
+## Release
 
-The most useful contribution is a correction backed by a primary source. See [CONTRIBUTING.md](CONTRIBUTING.md) for
-how rules are sourced, how scripts are tested and how commits become releases.
+`release-please.yml` keeps a release PR open on `main`. It sets `VERSION` and `CHANGELOG.md` from the commit titles.
+Before 1.0, `feat!` and `feat` bump the minor version; `fix` bumps the patch. Merge the release PR: release-please
+tags the merge commit `v<VERSION>` and publishes the release. With the `FOREST_RELEASER_APP_ID` app configured, the
+published release starts `sync.yml` (needs the `SYNC_APP_ID` app); otherwise run `sync.yml` by hand.
 
 ## License
 
-[MIT](LICENSE). The skills cite vendor documents and standards without reproducing them; those documents remain
-under their owners' terms. Vendor design files used with `reference-block` stay in your board repo's gitignored
-`reference/` folder, under the vendor's licence.
+[MIT](LICENSE). The skills cite vendor documents and standards without reproducing them. Vendor design files used
+with `reference-block` stay in the board repo's gitignored `reference/` folder, under the vendor's licence.
+Security issues: [SECURITY.md](SECURITY.md).

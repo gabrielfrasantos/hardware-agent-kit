@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Run a board repo's eval cases through headless Claude Code, with and without the plugin, and score the results.
+"""Run a board repo's eval cases through headless Claude Code, with and without the kit, and score the results.
 
     python3 evals/run.py <board-repo>/evals                       every case, both configurations, the case's runs
-    python3 evals/run.py <board-repo>/evals --case placement --runs 1 --config with-plugin
+    python3 evals/run.py <board-repo>/evals --case placement --runs 1 --config with-kit
     python3 evals/run.py <board-repo>/evals --dry-run             print the commands, run nothing
     python3 evals/run.py <board-repo>/evals --rescore <board-repo>/evals/work/<stamp>
 
@@ -10,9 +10,9 @@ The cases live in the board repo (`evals/cases/*.json`); this repo holds only th
 is built from the board repo's git history (make_fixture.py) into <board-repo>/evals/work/<stamp>/<case>/fixture/.
 Each run then gets a fresh copy of the fixture's KiCad files (the manifest and baseline stay hidden) in
 .../<case>/<config>-<n>/, and Claude runs there with:
-  - `--setting-sources project`, so the user's settings and installed plugins do not load (the work directory has no
-    project settings), and `--strict-mcp-config`, so no MCP servers load;
-  - `--plugin-dir plugins/hardware-design` for the `with-plugin` configuration only;
+  - `--setting-sources project`, so the user's settings and installed plugins do not load, and `--strict-mcp-config`,
+    so no MCP servers load;
+  - for `with-kit` only: every bundle synced into the work directory (`.claude/skills/`, `.claude/agents/`, AGENTS.md);
   - `--permission-mode bypassPermissions` (the copy is disposable), `--max-budget-usd` from the case.
 The transcript (stream-json) is kept beside the board; the skills Claude loaded, its cost and turns are read from it.
 Scores come from the files only (placement_metrics.py, pcb-placement skill), against the fixture's baseline (the owner's placement). The summary is
@@ -36,8 +36,8 @@ import make_fixture as F
 import placement_metrics as M
 
 HERE = pathlib.Path(__file__).resolve().parent
-PLUGIN = HERE.parent / "plugins" / "hardware-design"
-CONFIGS = ("with-plugin", "without-plugin")
+KIT = HERE.parent / "scripts" / "hardware_agent_kit.py"
+CONFIGS = ("with-kit", "without-kit")
 LIMIT = 1.10     # docs/design.md D25: no worse than the human baseline + 10 %
 KICAD_SUFFIXES = (".kicad_pcb", ".kicad_pro", ".kicad_dru", ".kicad_sch", ".kicad_sym")
 
@@ -63,15 +63,16 @@ def command(case, config, claude="claude", model=None):
     cmd = [claude, "-p", case["_prompt"], "--output-format", "stream-json", "--verbose",
            "--permission-mode", "bypassPermissions", "--setting-sources", "project", "--strict-mcp-config",
            "--max-budget-usd", str(case.get("max_budget_usd", 25))]
-    if config == "with-plugin":
-        cmd += ["--plugin-dir", str(PLUGIN)]
     if model:
         cmd += ["--model", model]
     return cmd
 
 
-def prepare(case, workdir):
+def prepare(case, workdir, config="without-kit"):
     workdir.mkdir(parents=True, exist_ok=False)
+    if config == "with-kit":
+        bundles = ",".join(json.loads((KIT.parent.parent / "bundles.json").read_text(encoding="utf-8")))
+        subprocess.run([sys.executable, str(KIT), "sync", str(workdir), "--bundles", bundles], check=True)
     for f in case["_fixture"].iterdir():
         if f.suffix in KICAD_SUFFIXES:
             shutil.copy(f, workdir / f.name)
@@ -171,7 +172,7 @@ def main(argv=None):
                           " ".join(cmd[:1] + ["-p", "<prompt>"] + cmd[3:]))
                     continue
                 if not a.rescore:
-                    prepare(case, wd)
+                    prepare(case, wd, config)
                     print(f"[{case['id']} {config}-{n}] running in {wd}", flush=True)
                     with open(wd / "transcript.jsonl", "w", encoding="utf-8") as log:
                         try:

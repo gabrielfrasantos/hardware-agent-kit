@@ -4,7 +4,7 @@
     /usr/bin/python3 scripts/make_board.py build     create or update hardware/stepper-ble/stepper-ble.kicad_pcb
     /usr/bin/python3 scripts/make_board.py place     place the parts (anchors locked, support parts at their pins)
 
-Why it exists: kicad-cli 10 has no *Update PCB from Schematic* (README "Status and limits"), and the plugin's tools
+Why it exists: kicad-cli 10 has no *Update PCB from Schematic* (README "Status and limits"), and the kit's tools
 are text-based (docs/design.md D22), so this example carries the one pcbnew step itself (D-024).
 
 build   exports the netlist with kicad-cli, then for every component: adds its footprint (KiCad's libraries, or the

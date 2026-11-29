@@ -85,7 +85,7 @@ Each finding below was re-checked against its primary source before a skill chan
 
 ## 1. pcb-design-rules
 
-Files: `plugins/hardware-design/skills/pcb-design-rules/SKILL.md` (lines given as `L<n>`),
+Files: `skills/pcb-design-rules/SKILL.md` (lines given as `L<n>`),
 `profiles/jlcpcb.json`, `profiles/stackups.json`, `scripts/copper.py`.
 
 | # | Claim (where) | Verdict | What the primary source says | Source | Conf. | Recommended change |
@@ -103,7 +103,7 @@ Files: `plugins/hardware-design/skills/pcb-design-rules/SKILL.md` (lines given a
 
 ## 2. pcb-copper
 
-Files: `plugins/hardware-design/skills/pcb-copper/SKILL.md`, `scripts/netclasses.py`.
+Files: `skills/pcb-copper/SKILL.md`, `scripts/netclasses.py`.
 
 | # | Claim (where) | Verdict | What the primary source says | Source | Conf. | Recommended change |
 |---|---|---|---|---|---|---|
@@ -118,7 +118,7 @@ Files: `plugins/hardware-design/skills/pcb-copper/SKILL.md`, `scripts/netclasses
 
 ## 3. pcb-placement
 
-Files: `plugins/hardware-design/skills/pcb-placement/SKILL.md`, `scripts/place.py`, `scripts/pins.py`.
+Files: `skills/pcb-placement/SKILL.md`, `scripts/place.py`, `scripts/pins.py`.
 
 | # | Claim (where) | Verdict | What the primary source says | Source | Conf. | Recommended change |
 |---|---|---|---|---|---|---|
@@ -131,7 +131,7 @@ Files: `plugins/hardware-design/skills/pcb-placement/SKILL.md`, `scripts/place.p
 
 ## 4. schematic-capture
 
-Files: `plugins/hardware-design/skills/schematic-capture/SKILL.md`, `scripts/library_check.py`; `docs/design.md` D19.
+Files: `skills/schematic-capture/SKILL.md`, `scripts/library_check.py`; `docs/design.md` D19.
 
 | # | Claim (where) | Verdict | What the primary source says | Source | Conf. | Recommended change |
 |---|---|---|---|---|---|---|
@@ -144,7 +144,7 @@ Files: `plugins/hardware-design/skills/schematic-capture/SKILL.md`, `scripts/lib
 
 ## 5. hardware-project
 
-Files: `plugins/hardware-design/skills/hardware-project/SKILL.md`, `templates/docs/plan.md`, `scripts/jlc_stock.py`,
+Files: `skills/hardware-project/SKILL.md`, `templates/docs/plan.md`, `scripts/jlc_stock.py`,
 `scripts/export_jlcpcb.py`.
 
 | # | Claim (where) | Verdict | What the primary source says | Source | Conf. | Recommended change |
@@ -157,7 +157,7 @@ Files: `plugins/hardware-design/skills/hardware-project/SKILL.md`, `templates/do
 
 ## 6. power-circuit-design
 
-File: `plugins/hardware-design/skills/power-circuit-design/SKILL.md`.
+File: `skills/power-circuit-design/SKILL.md`.
 
 | # | Claim (where) | Verdict | What the primary source says | Source | Conf. | Recommended change |
 |---|---|---|---|---|---|---|
@@ -173,7 +173,7 @@ File: `plugins/hardware-design/skills/power-circuit-design/SKILL.md`.
 
 ## 7. reference-block
 
-File: `plugins/hardware-design/skills/reference-block/SKILL.md`.
+File: `skills/reference-block/SKILL.md`.
 
 | # | Claim (where) | Verdict | What the primary source says | Source | Conf. | Recommended change |
 |---|---|---|---|---|---|---|

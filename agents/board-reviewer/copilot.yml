@@ -1,0 +1,2 @@
+description: "Review a KiCad 10 board from its review_exports/ package against AGENTS.md, the requirements, the decisions, the design guide and the datasheets. Triages the scripted findings and reports ranked findings with evidence. Does not change files."
+tools: [read, search, web]

@@ -1,6 +1,6 @@
 # Design: from rules library to workflow and generation
 
-Status: agreed 2026-11-20 (design session, decisions D1–D30 below; D31–D36 since, §8; what is missing, §9). This file is the plan the skills and tools are built
+Status: agreed 2026-11-20 (design session, decisions D1–D30 below; D31–D39 since, §8; what is missing, §9). This file is the plan the skills and tools are built
 against. Change it with a new decision, not silently.
 
 ## 1. Goal
@@ -27,7 +27,7 @@ Measured, not felt: every step is scored by the evals in `evals/` (D5, D30).
 | D13 Shared code | Skills may import from `pcb-design-rules/scripts` (parser, geometry, `kicad-cli` calls). It is the core that becomes `hwkit`. Nothing else is shared across skill folders. |
 | D22 KiCad engine | Read and write `.kicad_pcb` / `.kicad_sch` as S-expressions; `kicad-cli` for DRC, ERC, zone fill and exports. No new `pcbnew` (SWIG) code: it is deprecated since KiCad 9 and goes away. Revisit the IPC API once KiCad 11 runs it headless. Ported board-repo scripts are rewritten to this, not copied. |
 | D28 Dependencies | External packages are allowed (numpy, scipy, ...). |
-| D29 Versioning | Tagged releases (release-please). Board repos' CI pins a tag; interactive sessions use `main`. As built: `.github/workflows/release.yml` writes the version into the plugin and marketplace manifests; MIT licence; CI runs the tests, a lint and the plugin validator. |
+| D29 Versioning | Tagged releases (release-please). Board repos' CI pins a tag; interactive sessions use `main`. As built: `.github/workflows/release.yml` writes the version into the plugin and marketplace manifests; MIT licence; CI runs the tests, a lint and the plugin validator. Distribution superseded by D38. |
 
 ## 3. Skills
 
@@ -102,6 +102,8 @@ The audit (`docs/research/best-practices-audit.md`) checked the skills against p
 | D35 Vendor licences | Data derived from TI design files stays in the gitignored `reference/` by default; ST's OPLA allows distribution for ST-based boards. Board A's committed TI-derived copper is the owner's decision. |
 | D36 Review | Reviewing is a skill of its own (`design-review`): `review.py` runs every scripted check on any KiCad 10 project into one findings file, the schematic checks run on the netlist (board + schematic symbols offline, or KiCad's netlist), and a plugin-level `board-reviewer` agent triages the findings and reviews against the datasheets from the netlist, not from PDF pictures. Review quality is measured by seeding defects into real boards (`evals/review_defects.py`). |
 | D37 Assembly package | Before an assembly package is published, every fitted part (pads, not DNP, not excluded from the BOM, not board-only) must be in the BOM and in the CPL, and every BOM line must be a fitted part (`hardware-project/assembly.py`); the release zip is not built otherwise. A part soldered by hand is declared with the symbol field `Assembly` = `hand` (house convention, not a KiCad or JLCPCB standard), so a missing LCSC number is never mistaken for hand assembly. |
+| D38 Distribution | **Supersedes the plugin marketplace (D29, distribution part).** The repository is renamed `hardware-agent-kit` and follows the layout of `embedded-pro/embedded-agent-kit`: `rules/shared.md` is synced into each board repo's AGENTS.md between `hw-shared` markers, `agents/<name>/` holds one vendor-neutral body and one header per vendor (Claude, Copilot), `skills/` are copied into `.claude/skills/` by `scripts/hardware_agent_kit.py sync`, `bundles.json` groups them, and `action.yml` (`verify`) fails a board repo whose shared block was edited. Reason: a plugin enabled in a repository's settings does not install itself and does not load in cloud sessions; plain files work everywhere. One generic `board-reviewer` replaces the per-board copy; the board rubric stays in `docs/design-guide.md`. |
+| D39 Writing style | Agent-facing text (rules, agent, skill descriptions, then skill bodies) follows the kit's *Behaviour* rule: terse, ASD-STE100, sentences ≤ 25 words. Skill descriptions ≤ about 40 words. Sourced numbers and citations are kept; a rewrite never drops a source. Skill bodies are rewritten in later PRs, one group at a time. |
 
 Built from the audit's gaps, in a separate PR: JLCPCB package-pair assembly spacing, edge keep-outs, fiducials and orientation in the placement gate; a footprint-vs-LCSC-package check; BOM lifecycle in `jlc_stock.py`.
 

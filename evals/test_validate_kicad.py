@@ -10,7 +10,7 @@ import unittest
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(HERE.parent / "plugins" / "hardware-design" / "skills" / "design-review" / "scripts"))
+sys.path.insert(0, str(HERE.parent / "skills" / "design-review" / "scripts"))
 import test_review as TR  # noqa: E402
 import validate_kicad as VK  # noqa: E402
 

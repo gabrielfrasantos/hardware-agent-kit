@@ -1,6 +1,6 @@
 # stepper-ble
 
-A 24 V bipolar stepper driver with Bluetooth LE, designed from scratch with the `hardware-design` skills of this
+A 24 V bipolar stepper driver with Bluetooth LE, designed from scratch with the skills of this
 repository and nothing else: the worked example. It is **placed, not routed** (D-027).
 
 | | |
@@ -31,7 +31,7 @@ bom/                        bom.csv, bom_jlc.csv (export_bom.py)
 From this folder, with KiCad 10 (`kicad-cli` and its `pcbnew` Python module) and `pip install -r ../../requirements.txt`:
 
 ```bash
-HW=../../plugins/hardware-design/skills
+HW=../../skills
 export HW_PROJECT_ROOT=$PWD                    # the hardware-project scripts otherwise take the repository root
 python3 scripts/make_library.py
 python3 $HW/schematic-capture/scripts/schgen.py build scripts/schgen/config.py

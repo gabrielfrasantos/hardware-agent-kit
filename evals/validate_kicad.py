@@ -9,7 +9,7 @@ Nothing in the board repo is changed: each step works on its own copy of hardwar
 ./validate-kicad). Writes DIR/validation.md and validation.json: one row per step, PASS / FAIL / SKIP, with the
 evidence, and the checks that need the KiCad window (MANUAL) listed with what to look at.
 
-  B0  environment       kicad-cli version, Python, the plugin's commit
+  B0  environment       kicad-cli version, Python, the kit's commit
   B1  rules apply       pcb_rules.py apply: rules file loads (canary), board loads, teardrop flags set
   B2  rules check       pcb_rules.py check with KiCad DRC: runs, DRC included, KiCad's own DRC count recorded
   B3  net classes       netclasses.py apply: project and board still load
@@ -35,7 +35,7 @@ import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-SKILLS = ROOT / "plugins" / "hardware-design" / "skills"
+SKILLS = ROOT / "skills"
 sys.path.insert(0, str(SKILLS / "design-review" / "scripts"))
 sys.path.insert(0, str(SKILLS / "reference-block" / "scripts"))
 
@@ -133,7 +133,7 @@ class Kit:
         commit = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"], capture_output=True, text=True)
         ok = bool(re.match(r"^(1\d|[2-9]\d)\.", version))
         return row("B0", "environment", "PASS" if ok else "FAIL",
-                   f"kicad-cli {version or '?'}; Python {platform.python_version()}; plugin {commit.stdout.strip()}"
+                   f"kicad-cli {version or '?'}; Python {platform.python_version()}; kit {commit.stdout.strip()}"
                    + ("" if ok else "; KiCad 10 or later is required"))
 
     def B1(self):
@@ -214,7 +214,7 @@ class Kit:
             ev += f"; schgen.py check exit {code}: {tail(text, 200)}"
             good = good and code == 0
         else:
-            ev += "; schgen.py check not run (no scripts/schgen/config.py: the repo isn't on the plugin's schgen yet)"
+            ev += "; schgen.py check not run (no scripts/schgen/config.py: the repo isn't on the kit's schgen yet)"
         return row("B5", "schematic", "PASS" if good else "FAIL", ev)
 
     def B6(self):
