@@ -200,6 +200,7 @@ class Build(unittest.TestCase):
         d = pathlib.Path(tempfile.mkdtemp()) / "m.txt"
         d.write_text("# header\nIMU_SCK  PA1  16  SPI1_SCK  E  21.2\nNF~2  PC11  59  EXTI11  S  52.1\n")
         self.assertEqual(sch.load_pinmap(d), {"IMU_SCK": "16", "NF~2": "59"})
+        self.assertEqual(sch.load_pinmap(d.parent / "missing.txt"), {}, "no pin map yet: nothing connects")
 
 
 class Netlists(unittest.TestCase):

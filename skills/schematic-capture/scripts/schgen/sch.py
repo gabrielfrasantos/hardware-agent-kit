@@ -16,6 +16,7 @@ Differences from the original schgen:
 
 import json
 import math
+import os
 import re
 import uuid
 
@@ -921,8 +922,11 @@ class Project:
 
 
 def load_pinmap(path):
-    """{function: pad number} from a pin map written by pcb-placement's pins.py (comment lines start with #)."""
+    """{function: pad number} from a pin map written by pcb-placement's pins.py (comment lines start with #).
+    A missing file is an empty map: before the first pins.py assign, the MCU's function pins stay open."""
     out = {}
+    if not os.path.exists(path):
+        return out
     with open(path, encoding="utf-8") as f:
         for line in f:
             if line.strip() and not line.startswith("#"):

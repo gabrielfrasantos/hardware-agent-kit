@@ -48,7 +48,7 @@ import pcb_rules as R  # noqa: E402
 UM = 1000.0
 FREEROUTING_VERSION = "2.5.0"
 MAVEN = "https://repo1.maven.org/maven2/app/freerouting/freerouting/{v}/freerouting-{v}-executable.jar"
-CACHE = os.path.join(os.path.expanduser("~"), ".cache", "hardware-design")
+CACHE = os.path.join(os.path.expanduser("~"), ".cache", "hardware-agent-kit")
 NS = uuid.UUID("0b6d2b0e-8f0e-4a51-9bd3-7d3c1c4f2a11")
 
 

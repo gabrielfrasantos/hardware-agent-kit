@@ -97,6 +97,16 @@ class Pins(unittest.TestCase):
         lines = [v[1] for v in self.assigned().values()]
         self.assertEqual(len(set(lines)), 2)
 
+    def test_pin_names_of_other_vendors(self):
+        # nRF P0.13 and ESP32/RP2040 GPIO5 are I/O pins; only STM32 shares an EXTI line per pin number
+        gpio, exti = {"spec": ["GPIO"]}, {"spec": ["EXTI"]}
+        for name in ("PA1", "P0.13", "GPIO5"):
+            self.assertEqual(P.matches(gpio, {"name": name, "alternates": []}), [("GPIO", {})], name)
+        self.assertEqual(P.matches(exti, {"name": "PA1", "alternates": []}), [("EXTI1", {})])
+        self.assertEqual(P.matches(exti, {"name": "P0.13", "alternates": []}), [("IRQ_P0.13", {})])
+        self.assertEqual(P.matches(exti, {"name": "GPIO5", "alternates": []}), [("IRQ_GPIO5", {})])
+        self.assertEqual(P.matches(gpio, {"name": "VDD", "alternates": []}), [])
+
     def test_power_pins_and_other_nets_are_never_used(self):
         b = self.board({"8": "VDD", "7": "OSC_IN"}, part("X", 50, 30, "G"))
         self.run_cmd("assign", b, "G GPIO\n")

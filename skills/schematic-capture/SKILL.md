@@ -110,7 +110,7 @@ Symbols come from KiCad's libraries (found automatically, or `SYMBOL_DIR` / `$KI
 
 ## 4. Function nets and the pin map
 
-Hardware picks the MCU pins after placement (docs/design.md §4):
+Hardware picks the MCU pins after placement (the kit's `docs/design.md` §4):
 
 1. **Draw function nets.** On each peripheral side, label the connection with the function's name (`IMU_SCK`, `ENC_L_A`).
 2. On the MCU sheet, call `sh.assign_pins(u, load_pinmap(path))`. It connects the MCU pins in the pin map. With no map yet, it connects nothing, so the function exists only on the peripheral side.
@@ -136,7 +136,7 @@ Hardware picks the MCU pins after placement (docs/design.md §4):
 
 `library_check.py` reads the symbols embedded in the schematics and the footprints embedded in the board.
 It also works on hand-drawn schematics and without KiCad.
-- On that board it passes (231 parts).
+- On the robot-controller board it passes (231 parts).
 - On a motor-driver board it finds plated mounting holes whose symbol has no pin, and 167 parts without LCSC/MPN fields.
 
 Run `build` and `check` in CI next to ERC.
@@ -174,7 +174,7 @@ easyeda2kicad was not run in this skill's build environment (no network to EasyE
 
 - schgen: generalised from the schematic generators of two real board repos (a power supply and a robot controller); output checked byte-identical against one of them.
 - KiCad 10 schematic format: net-class directive labels (`netclass_flag`) as KiCad 10.0 writes them (read from a KiCad 10 motor-driver project, 2026-11-20).
-- docs/design.md D10, D16, D19.
+- The kit's `docs/design.md` D10, D16, D19.
 - [ASME-Y14.44] ASME Y14.44-2008 (reaffirmed 2024), *Reference Designations for Electrical and Electronics Parts and Equipment* (contents: class letters, App. A block numbering). https://webstore.ansi.org/standards/asme/asmey14442008r2024 ; IEEE 200-1975 status withdrawn: https://standards.ieee.org/standard/200-1975.html
 - [IPC-2612] IPC-2612 (2010), *Sectional Requirements for Electronic Diagramming Documentation* (contents: net naming, spares, power and ground table, bypass capacitors). Preview: https://webstore.ansi.org/preview-pages/IPC/preview_IPC+2612-2010.pdf
 - [IPC-7352] IPC-7352 (May 2023), *Generic Guideline for Land Pattern Design* (contents: courtyard, naming, zero orientation). https://www.electronics.org/TOC/IPC-7352-TOC.pdf

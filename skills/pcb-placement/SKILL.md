@@ -7,7 +7,7 @@ description: Update a KiCad 10 board from its schematic headless, place unlocked
 
 Use this skill to:
 - bring the schematic onto the board (§0);
-- place the parts after the owner locks the anchors and stages the rest;
+- place the parts after the owner locks the anchors; the other parts wait in the staging area (§0);
 - judge a placement before routing.
 
 Bad placement makes routing need too many vias. Fix it here, not in the router.
@@ -114,7 +114,7 @@ python3 scripts/sync.py hardware/board/board.kicad_pcb --check    # CI: exit 1 i
 | `decap_p90_mm` | 90th percentile of the decoupling-capacitor distances |
 
 - Valid = the first three are 0. With `--baseline`, it gives ratios for the last three.
-- The gate is **report-only** until the evals set its limits. docs/design.md D25: no worse than the human baseline + 10 % on ratsnest and crossings.
+- The gate is **report-only** until the evals set its limits. The kit's `docs/design.md` D25: no worse than the human baseline + 10 % on ratsnest and crossings.
 - `--enforce` exits 1 when invalid, above `--limit`, or on assembly spacing.
 
 ### 4.1 Assembly checks (`dfa.py`, also run by `gate`)
@@ -146,9 +146,9 @@ Better on every number, but not acceptable as it stands. It scattered the owner'
 
 ## 5. Pin assignment (`pins.py`)
 
-Hardware is hard to change and firmware is easy, so **the hardware picks the pins**, within what the firmware needs (docs/design.md D8, §4). The order:
+Hardware is hard to change and firmware is easy, so **the hardware picks the pins**, within what the firmware needs (the kit's `docs/design.md` D8, §4). The order:
 
-1. The schematic connects the MCU through **function nets** (`IMU_SCK`, `ENC_L_A`) whose MCU pin is still open. A board with pins already uses its current pins.
+1. The schematic connects the MCU through **function nets** (`IMU_SCK`, `ENC_L_A`) whose MCU pin is still open. On a board that already has pins, the schematic connects the MCU through its current pins.
 2. Place the anchors and the clusters (§2). The MCU is usually an anchor.
 3. Write the firmware's needs as text, one function per line, named like its net:
    ```
@@ -168,6 +168,8 @@ Hardware is hard to change and firmware is easy, so **the hardware picks the pin
    The `pins.py` docstring has the full syntax. Signal names are the MCU symbol's alternate functions. KiCad's STM32 symbols carry all of them (from ST's STM32_open_pin_data). `pins.py` reads them from the symbol embedded in the project's schematic.
 
    For other vendors, pass `--pin-data` with a CSV of `number,name,alternates`. Extract it once from the datasheet and cite its page.
+
+   I/O pin names: STM32 `PA3`, nRF `P0.13`, ESP32 and RP2040 `GPIO5`. `EXTI` on STM32 takes the pin number's EXTI line, shared across ports. On the other families each I/O has its own interrupt (`IRQ_<pin>`).
 4. **Assign:**
    ```bash
    python3 scripts/pins.py assign hardware/board/board.kicad_pcb --mcu U301 --needs pin-needs.txt --out pinmap.txt
@@ -205,7 +207,7 @@ Measured on the same board (37 functions, STM32WB55 VFQFPN68, 47 free I/O pads):
 
 ## 7. References
 
-- docs/design.md D7, D15, D25 (working agreement, optimizer then refinement, report-only gate).
+- The kit's `docs/design.md` D7, D15, D25 (working agreement, optimizer then refinement, report-only gate).
 - `power-pcb-layout` §1 (anchors), `pcb-design-rules` §5 (0.05 mm grid), `mcu-circuit-design` §2 (decoupling).
 - Measurements in §4 and §5: `place.py` and `pins.py` on the robot-controller board (the evals fixture for placement), 2026-11-20.
 - [JLC-SPACING] JLCPCB, *Minimum spacing for SMD components* (package-pair table). https://jlcpcb.com/help/article/minimum-spacing-for-smd-components
