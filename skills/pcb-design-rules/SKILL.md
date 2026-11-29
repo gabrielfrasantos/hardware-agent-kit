@@ -5,7 +5,7 @@ description: Set a KiCad 10 board's rules from the fab's capabilities (JLCPCB, S
 
 # PCB design rules and layout quality gate (KiCad 10+)
 
-Use this skill when you set up a board's rules for a fab, before routing, and when you check a routed board before review or ordering. It has three layers:
+Use this skill to set a board's fab rules before routing, and to check a routed board before review or ordering. It has three layers:
 
 | Layer | What sets it | What it catches |
 |---|---|---|
@@ -15,28 +15,37 @@ Use this skill when you set up a board's rules for a fab, before routing, and wh
 
 DRC-clean is the floor. A board is done when `check` passes.
 
-**Rules and house style.** The fab limits, shorts, clearance, acute angles and drilled-pad teardrops are manufacturing rules, each with a source. The other geometry gates encode the owner's **house style** for a clean, reviewable layout: octilinear tracks, 45° corners, branches on pads, no jogs, mostly horizontal and vertical runs with short diagonals. Neither IPC-2221C's contents nor JLCPCB's capabilities set a corner-angle rule [IPC-2221C][JLC-CAP]. They stay hard gates by the owner's choice; say "house style" when you report them, not "IPC" or "the fab".
+**Rules and house style.** The fab limits, shorts, clearance, acute angles and drilled-pad teardrops are manufacturing rules. Each has a source. The other geometry gates encode the owner's **house style** for a clean, reviewable layout:
+- octilinear tracks and 45° corners;
+- branches on pads, no jogs;
+- mostly horizontal and vertical runs, with short diagonals.
 
-The script is `scripts/pcb_rules.py`, with the copper checks in `scripts/copper.py` (they need `pip install shapely scipy`; the rest is standard library). It reads and writes **KiCad 10 or later** files only: an older board is refused, so open and save it in KiCad 10 first. Fab data lives in `profiles/<fab>.json`, stack-up templates in `profiles/stackups.json`, each with source URLs and the date it was checked. If `scripts/` is not next to this file (e.g., the skill was installed as a single SKILL.md), get both folders from github.com/gabrielfrasantos/hardware-agent-kit, path `skills/pcb-design-rules/`.
+IPC-2221C's contents and JLCPCB's capabilities set no corner-angle rule [IPC-2221C][JLC-CAP]. These gates stay hard by the owner's choice. Report them as "house style", not "IPC" or "the fab".
+
+The script is `scripts/pcb_rules.py`. The copper checks are in `scripts/copper.py` and need `pip install shapely scipy`; the rest is standard library. The script reads and writes **KiCad 10 or later** files only. It refuses an older board: open and save it in KiCad 10 first. Fab data is in `profiles/<fab>.json`, stack-up templates in `profiles/stackups.json`. Each has source URLs and the date it was checked. If `scripts/` is not next to this file (e.g., the skill was installed as a single SKILL.md), get both folders from github.com/gabrielfrasantos/hardware-agent-kit, path `skills/pcb-design-rules/`.
 
 ## 1. Workflow with the user
 
 The user places and locks the main parts and draws the outline. You set the rules, route and check.
 
-1. **User:** in KiCad, *Tools → Update PCB from Schematic*, place and **lock** the parts that set the layout (connectors, power stage, heatsink parts, MCU, mounting holes), draw `Edge.Cuts`, save.
-   - If the board was routed before, delete the old tracks and vias first (*Edit → Global Deletions → Tracks, Vias*). Keep zones only if their outlines still fit.
+1. **User:** in KiCad, run *Tools → Update PCB from Schematic*. Place and **lock** the parts that set the layout: connectors, power stage, heatsink parts, MCU, mounting holes. Draw `Edge.Cuts` and save.
+   - If the board was routed before, first delete the old tracks and vias (*Edit → Global Deletions → Tracks, Vias*). Keep zones only if their outlines still fit.
 2. **You:** apply the fab rules and net-class design values:
    ```bash
    python3 scripts/pcb_rules.py apply hardware/board/board.kicad_pro --fab jlcpcb --netclasses
    # or the strictest of several fabs, so the board can go to either:
    python3 scripts/pcb_rules.py apply board.kicad_pro --fab jlcpcb,seeed --netclasses
    ```
-   `apply` reads the copper layers from the board. It ends with `loads OK` only after KiCad has actually parsed the rules file (see §4). It also turns teardrops on, except for nets of the `DIFF_*` and `RF_*` classes (teardrops shift a matched line's impedance; `--teardrop-classes` changes the list, `--teardrop-exclude 'RF|ANT'` adds nets by name). It records the layer roles (`--stackup SIG,GND,PWR,SIG` when the board does not follow the template, §3.2).
-   - **User:** in KiCad, *Edit → Edit Teardrops*, apply to all, and save. `apply` sets KiCad's per-pad and per-via teardrop flags; KiCad draws the teardrops. `check` confirms they exist.
-3. **You:** route in phases (power first, then sensitive analog, then digital), following the domain skill (`power-pcb-layout`, `interface-layout`, `high-speed-digital-layout`, `rf-layout`). Run `check --allow-unrouted` after each phase and fix what it reports before moving on. Shorts and clearance violations are never deferred.
-   - Pours: fill and save before `check` (*B*), or let `check` refill a copy (§2.4). Fix islands, necks and unstitched ground as they appear, not at the end.
-4. **You:** final `check` with no flags; it must exit 0. Attach the report to the PR or hand it to the user.
-5. **Fab order:** re-open the profile's source URLs. Fab capabilities change, and the profile records the date it was checked.
+   - `apply` reads the copper layers from the board.
+   - It ends with `loads OK` only after KiCad has actually parsed the rules file (§4).
+   - It turns teardrops on, except on nets of the `DIFF_*` and `RF_*` classes: teardrops shift a matched line's impedance (§2.1). `--teardrop-exclude 'RF|ANT'` adds nets by name.
+   - It records the layer roles. Use `--stackup SIG,GND,PWR,SIG` when the board does not follow the template (§3.2).
+   - **User:** in KiCad, run *Edit → Edit Teardrops*, apply to all, and save. `apply` sets KiCad's per-pad and per-via teardrop flags; KiCad draws the teardrops. `check` confirms they exist.
+3. **You:** route in phases: power first, then sensitive analog, then digital. Follow the domain skill (`power-pcb-layout`, `interface-layout`, `high-speed-digital-layout`, `rf-layout`).
+   - After each phase, run `check --allow-unrouted`. Fix what it reports before the next phase. Never defer shorts and clearance violations.
+   - Pours: fill and save before `check` (*B*), or let `check` refill a copy (§2.4). Fix islands, necks and unstitched ground when they appear, not at the end.
+4. **You:** run the final `check` with no flags. It must exit 0. Attach the report to the PR or give it to the user.
+5. **Fab order:** open the profile's source URLs again. Fab capabilities change; the profile records the date it was checked.
 
 ## 2. The script
 
@@ -48,32 +57,39 @@ python3 scripts/pcb_rules.py check <board.kicad_pcb> [--fab ...] [--allow-unrout
         [--no-copper] [--baseline REF.kicad_pcb | git:REV] [--gate NAME=LIMIT] [--report report.md] [--json metrics.json]
 python3 scripts/test_pcb_rules.py && python3 scripts/test_copper.py   # self-tests, no KiCad needed
 ```
-`kicad-cli` (KiCad 10+) is found via `--kicad-cli`, `$KICAD_CLI` or `PATH`. The geometry and copper checks parse the `.kicad_pcb` directly; with `--no-drc` they run with no KiCad installed.
+The script finds `kicad-cli` (KiCad 10+) via `--kicad-cli`, `$KICAD_CLI` or `PATH`. The geometry and copper checks parse the `.kicad_pcb` directly. With `--no-drc` they run with no KiCad installed.
 
 ### 2.1 `apply` writes
-- **Board Setup → Constraints** (`.kicad_pro`): the fab minimums for clearance, track, via annular/diameter, drill, hole-to-hole, hole clearance, copper-to-edge, silk clearance, text height and thickness. With several fabs it takes the **largest** minimum of each.
-- **Severities:** every copper-safety check (shorts, tracks crossing, clearance, hole clearance, hole to hole, copper to edge, zones intersecting, solder-mask bridge, creepage, annular width, track width, drill size) and `track_angle` set to **error**. KiCad defaults `hole_to_hole` to a warning.
-- **Solder-mask minimum web** in the board's setup (it is a board property, not a project one).
-- **`<project>.kicad_dru`**, a managed block between `# BEGIN pcb_rules` and `# END pcb_rules` markers, placed **first** in the file so rules you add after it win. It holds:
+- **Board Setup → Constraints** (`.kicad_pro`): the fab minimums for clearance, track, via annular/diameter, drill, hole-to-hole, hole clearance, copper-to-edge, silk clearance, text height and thickness. With several fabs, it takes the **largest** minimum of each.
+- **Severities:** `track_angle` and every copper-safety check set to **error**. KiCad defaults `hole_to_hole` to a warning.
+  - Copper-safety: shorts, tracks crossing, clearance, hole clearance, hole to hole, copper to edge, zones intersecting, solder-mask bridge, creepage, annular width, track width, drill size.
+- **Solder-mask minimum web** in the board's setup. It is a board property, not a project one.
+- **`<project>.kicad_dru`**: a managed block between `# BEGIN pcb_rules` and `# END pcb_rules` markers. The block goes **first** in the file, so rules you add after it win. It holds:
   - PTH-pad annular ring;
   - pad hole to pad hole, different nets only (same-net thermal-via arrays inside a footprint are exempt);
   - PTH-pad hole to copper;
   - NPTH minimum drill;
   - inner-layer track width, where the fab has one (Seeed 4+ layers);
-  - SMD pad-to-pad clearance, **only between net classes whose clearance is below it** (see §4);
-  - `track_angle (min 134)`: **45° corners only**. The 1° tolerance absorbs an autorouter's rounding (Freerouting's 45° bends land at 134.96°); KiCad reads the limit in whole degrees, so 134.5 would act as 135 (KiCad 10.0.8, 2026-11-22). No 90° or acute corners, and no branches in the middle of a track or on a via (§4 lists exactly what KiCad flags).
-- **`--netclasses`**: raises the Default net class to the profile's design values. It only raises, never lowers. Other classes (power, HV, USB) stay yours to set from the domain skill.
-- **Teardrops** (unless `--no-teardrops`): KiCad 10 keeps a `(teardrops … (enabled yes|no))` block on every pad and via. `apply` turns it on for every netted copper pad and every via, inserting KiCad's own default block where there is none, and off for nets of the `--teardrop-classes` (default `DIFF_*,RF_*`) and nets matching `--teardrop-exclude`. Why: teardrops add mechanical strength and tolerate drill misregistration at drilled pads and vias [KICAD-TD]; JLCPCB advises considering them where the annular ring is small [JLC-TD]. On SMD pads they are optional, and they change the impedance of a matched line where it meets a pad or via. It also turns the project defaults on (*Board Setup → Teardrops*: SMD pads, PTH pads, vias), so new items get them. The choice is recorded in the managed block, and `check` reads it back.
+  - SMD pad-to-pad clearance, **only between net classes whose clearance is below it** (§4);
+  - `track_angle (min 134)`: **45° corners only**. The 1° tolerance absorbs an autorouter's rounding: Freerouting's 45° bends land at 134.96°. KiCad reads the limit in whole degrees, so 134.5 would act as 135 (KiCad 10.0.8, 2026-11-22). No 90° or acute corners. No branches in the middle of a track or on a via (§4 lists exactly what KiCad flags).
+- **`--netclasses`**: raises the Default net class to the profile's design values. It only raises, never lowers. You set the other classes (power, HV, USB) from the domain skill.
+- **Teardrops** (unless `--no-teardrops`): KiCad 10 keeps a `(teardrops … (enabled yes|no))` block on every pad and via. `apply`:
+  - turns it on for every netted copper pad and every via, and inserts KiCad's own default block where there is none;
+  - turns it off for nets of the `--teardrop-classes` (default `DIFF_*,RF_*`) and nets matching `--teardrop-exclude`;
+  - turns the project defaults on (*Board Setup → Teardrops*: SMD pads, PTH pads, vias), so new items get them;
+  - records the choice in the managed block. `check` reads it back.
+
+  Why: at drilled pads and vias, teardrops add mechanical strength and tolerate drill misregistration [KICAD-TD]. JLCPCB advises considering them where the annular ring is small [JLC-TD]. On SMD pads they are optional. They change the impedance of a matched line where it meets a pad or via.
 - **Stack-up roles**: `# stackup: F.Cu=SIG In1.Cu=GND …` in the managed block, from `--stackup` or the template for the layer count (§3.2). `check` uses them to find each signal layer's reference plane and the layers that must be solid ground.
-- Re-run `apply` after changing net classes or the layer count: the pad-to-pad rule depends on both. It is idempotent: a second run changes nothing.
+- Re-run `apply` after you change net classes or the layer count: the pad-to-pad rule depends on both. `apply` is idempotent: a second run changes nothing.
 
 ### 2.2 Shorts and clearance in `check`
 `check` never trusts the project's own settings for these. With KiCad:
-1. It copies the project to a temporary folder and, in the copy, forces every copper-safety check to error and **removes DRC exclusions of those checks**. A short that someone excluded or downgraded to a warning still fails.
-2. It runs DRC with zones refilled, schematic parity, and `--all-track-errors` (otherwise KiCad reports only the first error on each track, so a short can hide behind another violation).
-3. **Fab floor:** a second DRC run with only the fab's absolute minimums as rules (clearance, track width, hole to copper, hole to hole, copper to edge, drill, via annular ring). It catches copper below what the fab can etch even when a custom rule or net class allows it. It runs when `apply` recorded a fab in the rules file, or with `--fab`. It is skipped with `--no-floor`.
+1. It copies the project to a temporary folder. In the copy, it forces every copper-safety check to error and **removes DRC exclusions of those checks**. A short that someone excluded or downgraded to a warning still fails.
+2. It runs DRC with zones refilled, schematic parity and `--all-track-errors`. Without that flag, KiCad reports only the first error on each track, so a short can hide behind another violation.
+3. **Fab floor:** a second DRC run with only the fab's absolute minimums as rules. These are clearance, track width, hole to copper, hole to hole, copper to edge, drill and via annular ring. The pass catches copper below what the fab can etch, even when a custom rule or net class allows it. It runs when `apply` recorded a fab in the rules file, or with `--fab`. `--no-floor` skips it.
 
-Without KiCad (`--no-drc`), the script checks copper itself: tracks, arcs, vias and pads of different nets on a shared layer. Touching copper is a short; a gap below the fab minimum is a violation. Round, oval and rounded-rectangle pads are exact; other pads use their rectangle. Zones, net-class clearances and custom-shaped pads need KiCad. On a real power-supply board, at a 0.2 mm limit, it flagged the same 32 net pairs as KiCad 10.0.6 DRC.
+Without KiCad (`--no-drc`), the script checks copper itself: tracks, arcs, vias and pads of different nets on a shared layer. Touching copper is a short. A gap below the fab minimum is a violation. Round, oval and rounded-rectangle pads are exact; other pads use their rectangle. Zones, net-class clearances and custom-shaped pads need KiCad. On a real power-supply board, at a 0.2 mm limit, it flagged the same 32 net pairs as KiCad 10.0.6 DRC.
 
 ### 2.3 Gates
 
@@ -84,7 +100,7 @@ Without KiCad (`--no-drc`), the script checks copper itself: tracks, arcs, vias 
 | `clearance_violations` | 0 | hard | every other copper-safety violation (§2.1 list) |
 | `below_fab_minimum` | 0 | hard | fab-floor pass |
 | `dangling` | 0 | hard (soft with `--allow-unrouted`) | tracks or vias connected at one end only |
-| `orphan_copper_nets` | 0 | hard | tracks, vias or pours on a net no pad has: what a net renamed in the schematic leaves behind after *Update PCB from Schematic* or `pcb-placement` `sync.py`, which update pads only. Re-net or delete that copper |
+| `orphan_copper_nets` | 0 | hard | tracks, vias or pours on a net no pad has, e.g. left by a net renamed in the schematic after *Update PCB from Schematic* or `pcb-placement` `sync.py` (both update pads only). Re-net or delete that copper |
 | `via_net_changes` | 0 | hard (with `--baseline`) | a via at the same position as in the reference board (a file, or `git:REV` for the same file at a git revision), now on another net. In CI, `--baseline git:origin/main` catches vias re-netted by an edit or a sync |
 | `acute_corners` | 0 | hard | tracks meeting off a pad at < 90°: acid traps (the manufacturing concern; secondary sources [ACID]), doubled-back tracks, Y-branches |
 | `any_angle_segments` | 0 | hard, house style | segments (≥ 0.05 mm) not within ±0.5° of 0/45/90/135° |
@@ -98,17 +114,23 @@ Without KiCad (`--no-drc`), the script checks copper itself: tracks, arcs, vias 
 | `vias_per_connection_max` | 4 | soft | worst net |
 | `detour_p90` | 1.6 | soft | routed length / Manhattan minimum spanning tree of the net's pads; nets with zones are skipped |
 
-The report lists every short and clearance violation with item descriptions and coordinates, examples of each geometry failure, the worst nets, and the H/V/other split of routed length per copper layer. Exit status is 1 when a hard gate fails.
+The report lists:
+- every short and clearance violation, with item descriptions and coordinates;
+- examples of each geometry failure;
+- the worst nets;
+- the H/V/other split of routed length per copper layer.
 
-Copper gates (§2.4) are in the same table: `teardrops_disabled`, `zone_unfilled`, `zone_islands`, `zone_necks`, `gnd_plane_splits` and `unstitched_ground` are hard; `teardrops_disabled_smd`, `teardrops_missing`, `gnd_via_max_distance_mm` and `signal_over_plane_gap_mm` are soft.
+Exit status is 1 when a hard gate fails.
 
-The two diagonal gates are calibrated on the owner's boards, which predate the instruction: a motor driver is 30.5 % diagonal with 180 diagonals over 2 mm, a robot controller 34.3 % with 137 (2026-11-20). Expect warnings on escapes from rotated or fine-pitch parts and on copied vendor blocks (`reference-block`); fix the rest.
+Copper gates (§2.4) are in the same table.
 
-Override a geometry gate only for a stated reason, for example a footprint rotated 30° whose pads force off-grid escapes: `--gate any_angle_segments=4`. Write the reason in the PR. Never override `shorts`, `clearance_violations` or `below_fab_minimum`; fix the copper.
+The two diagonal gates are calibrated on the owner's boards, which predate the instruction. A motor driver is 30.5 % diagonal, with 180 diagonals over 2 mm. A robot controller is 34.3 %, with 137 (2026-11-20). Expect warnings on escapes from rotated or fine-pitch parts and on copied vendor blocks (`reference-block`). Fix the rest.
+
+Override a geometry gate only for a stated reason. Example: a footprint rotated 30° whose pads force off-grid escapes, `--gate any_angle_segments=4`. Write the reason in the PR. Never override `shorts`, `clearance_violations` or `below_fab_minimum`; fix the copper.
 
 ### 2.4 Copper: teardrops, pours, planes (`copper.py`)
 
-Measured from the zone fills. With KiCad, `check` refills the zones on its project copy and, when the installed `kicad-cli` has `pcb drc --save-board`, measures that refilled copy; otherwise it measures the fills saved in the file. A copper zone with no fill fails `zone_unfilled`: fill (*B*) and save.
+Measured from the zone fills. With KiCad, `check` refills the zones on its project copy. If the installed `kicad-cli` has `pcb drc --save-board`, it measures that refilled copy. Otherwise, it measures the saved fills. A copper zone with no fill fails `zone_unfilled`: fill (*B*) and save.
 
 | Gate | Default | Kind | Meaning |
 |---|---|---|---|
@@ -126,7 +148,9 @@ Measured from the zone fills. With KiCad, `check` refills the zones on its proje
 The report lists examples with coordinates for each.
 
 ### 2.5 CI
-Run `check` on pull requests next to ERC/DRC. [kicad-bot](https://github.com/embedded-pro/kicad-bot) is one action that installs KiCad 10, runs ERC/DRC and leaves `kicad-cli` on `PATH` for the steps after it. Installing from the PPA by hand (`ppa:kicad/kicad-10.0-releases`) also works, with one catch: on `ubuntu-latest` (26.04), apt reads only the amd64v3 indexes, which the KiCad PPA doesn't publish, so it quietly installs Ubuntu's KiCad 9 instead. Limit the PPA source to the machine's dpkg architecture, as kicad-bot's `scripts/install-kicad.sh` does, and check `kicad-cli version`.
+Run `check` on pull requests next to ERC/DRC. [kicad-bot](https://github.com/embedded-pro/kicad-bot) is one action: it installs KiCad 10, runs ERC/DRC and leaves `kicad-cli` on `PATH` for the steps after it.
+
+Installing from the PPA by hand (`ppa:kicad/kicad-10.0-releases`) also works, with one catch. On `ubuntu-latest` (26.04), apt reads only the amd64v3 indexes. The KiCad PPA does not publish them, so apt quietly installs Ubuntu's KiCad 9 instead. Limit the PPA source to the machine's dpkg architecture, as kicad-bot's `scripts/install-kicad.sh` does. Then check `kicad-cli version`.
 ```yaml
 - uses: actions/checkout@<sha>
 - uses: embedded-pro/kicad-bot@<sha>   # v0.1.5 or later; pin actions to a commit
@@ -137,7 +161,7 @@ Run `check` on pull requests next to ERC/DRC. [kicad-bot](https://github.com/emb
       hardware/board/board.kicad_pcb --report pcb-quality.md
     python3 .claude/skills/pcb-design-rules/scripts/silk.py check hardware/board/board.kicad_pcb
 ```
-Expect red CI while routing is in progress: unconnected items, dangling tracks and quality gates fail until the layout is finished. Use `--allow-unrouted` on work-in-progress branches if that is what the team wants; shorts and clearance still fail.
+Expect red CI while routing is in progress. Unconnected items, dangling tracks and quality gates fail until the layout is finished. Use `--allow-unrouted` on work-in-progress branches if the team wants that. Shorts and clearance still fail.
 
 ### 2.6 Silkscreen (`silk.py`)
 The silkscreen carries the **references and nothing else**: no values, no free text, no second copy of the reference. Footprint outlines and polarity marks stay. Every reference must be readable:
@@ -148,17 +172,22 @@ The silkscreen carries the **references and nothing else**: no values, no free t
 python3 scripts/silk.py apply hardware/board/board.kicad_pcb       # after placement, again after any move
 python3 scripts/silk.py check hardware/board/board.kicad_pcb --report silk.md
 ```
-`apply` works as follows:
+`apply`:
 - It hides each footprint's Value, every free text (the fab layer's `${REFERENCE}` copy included) and any other property on a silkscreen layer.
 - It sets the references to the fab's minimum, on the footprint's own side.
-- It moves each reference to the first clear spot around its part: above, below, right, left, the corners, then farther out up to 6 mm, upright first and then turned 90°. It avoids other parts' courtyards where it can. Parts are placed largest first.
-- It drops optional layers that no item uses (`User.*`, `Eco*`, `Dwgs`, `Cmts`), so a fresh board doesn't open with a stack of empty layers.
+- It moves each reference to the first clear spot around its part. The order is above, below, right, left, the corners, then farther out up to 6 mm. It tries upright first, then turned 90°. It avoids other parts' courtyards where it can. It places parts largest first.
+- It drops optional layers that no item uses (`User.*`, `Eco*`, `Dwgs`, `Cmts`), so a fresh board opens without a stack of empty layers.
 
-Text is measured with KiCad 10's stroke font: a table of each character's advance and ink, measured with pcbnew 10.0.8. A reference's box contains KiCad's own text box and is at most 0.03 mm larger. Clearance to lines and to other references is measured from one box per character. That is still coarser than KiCad's DRC, which measures to the strokes, so `check` can flag a reference KiCad passes by a few hundredths of a millimetre. It does not pass one KiCad flags. On the rebuilt example the old single-width estimate passed three references that KiCad's DRC flagged at 0.10–0.146 mm (2026-11-22).
+Text is measured with KiCad 10's stroke font: a table of each character's advance and ink, measured with pcbnew 10.0.8. A reference's box contains KiCad's own text box and is at most 0.03 mm larger. Clearance to lines and to other references is measured from one box per character. KiCad's DRC measures to the strokes, which is finer. So `check` can flag a reference that KiCad passes by a few hundredths of a millimetre. It does not pass one that KiCad flags. On the rebuilt example, the old single-width estimate passed three references that KiCad's DRC flagged at 0.10–0.146 mm (2026-11-22).
 
-`apply` lists the references it couldn't place. A reference with no clear spot means the placement leaves no room for it: give the part's neighbours a lane (`pcb-placement` §1), don't shrink the text below the fab's minimum. `check` fails on any visible text other than a reference, a hidden or undersized reference, or a reference on a pad, a silkscreen line, another reference or off the board.
+`apply` lists the references it could not place. A reference with no clear spot means the placement leaves no room for it. Give the part's neighbours a lane (`pcb-placement` §1). Do not shrink the text below the fab's minimum.
 
-On the example board (102 parts, 0402 passives around a QFN-48), `apply` placed all 102 references and `check` passes. KiCad's DRC then reports no silkscreen findings; before, it reported 199 overlaps and 199 silk-over-copper findings (KiCad 10.0.8, 2026-11-22). The first placement left no lanes, and there 11 references found no spot.
+`check` fails on:
+- any visible text other than a reference;
+- a hidden or undersized reference;
+- a reference on a pad, a silkscreen line or another reference, or off the board.
+
+On the example board (102 parts, 0402 passives around a QFN-48), `apply` placed all 102 references and `check` passes. KiCad's DRC then reports no silkscreen findings. Before, it reported 199 overlaps and 199 silk-over-copper findings (KiCad 10.0.8, 2026-11-22). The first placement left no lanes; there, 11 references found no spot.
 
 ## 3. Fab numbers (mm)
 
@@ -178,7 +207,11 @@ Minimums are the published capability. Design values are what `--netclasses` wri
 | Solder-mask web | 0.10 | 0.10 | 0.10 option, default 0.32–0.35 | **0** | — |
 | Silk line / text height / to pad | 0.15 / 1.0 / 0.15 | same | 0.1016 / 0.5842 / 0.1524 | 0.08 / 0.8 / 0 | — |
 
-Sources and check dates are in `profiles/*.json`. JLCPCB also recommends, above its minimums: a via 0.15 mm larger than its hole and a 0.20 mm hole; a 0.20 mm PTH ring on multilayer boards at 1 oz. Its average hole plating is 18 µm, which sets via current (`pcb-copper`). Impedance control (±10 %, 4 layers and up) and via-in-pad (filled and capped) are order options, not defaults [JLC-CAP].
+Sources and check dates are in `profiles/*.json`. Above its minimums, JLCPCB also recommends:
+- a via 0.15 mm larger than its hole, and a 0.20 mm hole;
+- a 0.20 mm PTH ring on multilayer boards at 1 oz.
+
+Its average hole plating is 18 µm, which sets via current (`pcb-copper`). Impedance control (±10 %, 4 layers and up) and via-in-pad (filled and capped) are order options, not defaults [JLC-CAP].
 
 ### 3.2 Stack-up templates (`profiles/stackups.json`)
 
@@ -193,11 +226,12 @@ Layer roles top to bottom: SIG = signals with ground fill, GND = solid ground pl
 
 Each signal layer's reference is the nearest plane (GND on a tie).
 
-**Alternative on 4 layers: SIG / GND / PWR / SIG** [SN75LVCP600S §11.1]: power plane next to ground. Use it with a stated reason, recorded with `apply --stackup SIG,GND,PWR,SIG`. The bottom layer then references the power plane, which TI does not recommend for fast signals [SPRAAR7J 2.4], so keep fast nets on top. Its usual argument, plane-pair bypass capacitance, needs a thin dielectric: on JLC04161H-7628 the inner core is about 1.065 mm [JLC-STACK], about 3.8 pF/cm² *(derived: ε₀·4.6/1.065 mm)*, which is negligible next to the decoupling capacitors.
+**Alternative on 4 layers: SIG / GND / PWR / SIG** [SN75LVCP600S §11.1]: power plane next to ground. Use it with a stated reason, recorded with `apply --stackup SIG,GND,PWR,SIG`. The bottom layer then references the power plane. TI does not recommend that for fast signals [SPRAAR7J 2.4], so keep fast nets on top. Its usual argument is plane-pair bypass capacitance, which needs a thin dielectric. On JLC04161H-7628 the inner core is about 1.065 mm [JLC-STACK]. That gives about 3.8 pF/cm² *(derived: ε₀·4.6/1.065 mm)*: negligible next to the decoupling capacitors.
 
 A board that departs from its template (e.g. power pours on an inner layer you call SIG) records its own roles with `apply --stackup`.
 
 ### 3.1 Where sources disagree
+
 | Topic | Disagreement | Use |
 |---|---|---|
 | Via size | JLCPCB builds 0.15/0.25 mm but charges extra below a 0.30 mm hole (and for 0.20–0.25 mm holes below a 0.45 mm diameter); Seeed's standard minimum is 0.20/0.40 | 0.30/0.60 for general vias; smaller only under fine-pitch parts, and check the price |
@@ -209,55 +243,55 @@ A board that departs from its template (e.g. power pours on an inner layer you c
 
 ## 4. KiCad rule-engine facts (verified on KiCad 10.0.6)
 
-- **A rules file that does not parse is silently ignored.** DRC runs with no custom rules and reports nothing. `apply` therefore runs DRC on a temporary copy with a canary rule and fails unless the canary fires; the fab-floor pass carries its own canary.
+- **A rules file that does not parse is silently ignored**. DRC then runs with no custom rules and reports nothing. So `apply` runs DRC on a temporary copy with a canary rule, and fails unless the canary fires. The fab-floor pass carries its own canary.
   - A unit in `track_angle` (`(min 135deg)`) makes the whole file invalid. Write a bare number, `(min 134)`.
-  - `track_segment_length` is not in 10.0.6 (it is on KiCad's development branch). Any file containing it is dropped. `check` measures segment lengths instead.
+  - `track_segment_length` is not in 10.0.6 (it is on KiCad's development branch). KiCad drops any file that contains it. `check` measures segment lengths instead.
 - **`track_angle`** measures the angle between connected segments: straight = 180, a 45° bend = 135, a right angle = 90. Measured with `(min 135)`:
   - flagged: 90° corners, acute corners, tees (90°), Y-branches (45°), 90° turns on a via, and same-net tracks crossing mid-segment;
   - not flagged: 45° bends, and any number of tracks meeting on a pad.
   
   So "45° only" means branching happens on pads. `check` classifies the same cases as `right_angle_corners`, `track_junctions` and `acute_corners`.
-- **By default DRC reports only the first error on each track.** `--all-track-errors` (kicad-cli) or *Report all errors for tracks* (GUI) shows the rest.
-- **Copper that touches no pad takes its net from what it touches.** Two floating tracks of different nets that overlap are loaded as one net, so no short is reported. Delete dangling copper; `check` gates it.
-- **A custom-rule constraint replaces the net-class value and the Board Setup minimum, even when it is smaller.** Measured: with a 0.3 mm board minimum, a custom pad-to-pad `(min 0.05mm)` removed every board-minimum clearance violation between pads. The KiCad manual says Constraints minimums cannot be overridden by more specific rules; on 10.0.6 they were. So never write a blanket `clearance` rule: it lowers your HV and power classes too. Condition every clearance rule on the classes it is meant for. The fab-floor pass catches the damage.
-- **When several rules match, the later one in the file wins.** That is why the managed block goes first.
-- DRC lets gaps within 0.5 µm of the limit pass; the script's own copper check uses the same tolerance.
+- **By default DRC reports only the first error on each track**. `--all-track-errors` (kicad-cli) or *Report all errors for tracks* (GUI) shows the rest.
+- **Copper that touches no pad takes its net from what it touches**. KiCad loads two overlapping floating tracks of different nets as one net, so it reports no short. Delete dangling copper; `check` gates it.
+- **A custom-rule constraint replaces the net-class value and the Board Setup minimum, even when it is smaller**. Measured: with a 0.3 mm board minimum, a custom pad-to-pad `(min 0.05mm)` removed every board-minimum clearance violation between pads. The KiCad manual says more specific rules cannot override Constraints minimums; on 10.0.6 they did. So never write a blanket `clearance` rule: it lowers your HV and power classes too. Condition every clearance rule on the classes it is for. The fab-floor pass catches the damage.
+- **When several rules match, the later one in the file wins**. That is why the managed block goes first.
+- DRC lets gaps within 0.5 µm of the limit pass. The script's own copper check uses the same tolerance.
 - `A.NetClass == 'X'` compares the net's effective class name. A net matching several class patterns has a composite effective class, so a condition on one class name may not match it.
 - DRC truncates the violation list per type (a few hundred), so counts above that are lower bounds. Fix and re-run.
-- Schematic parity reports nets whose sheet names contain `/`, since KiCad 10 escapes it. Avoid `/` in sheet names, then run *Update PCB from Schematic*.
+- Schematic parity reports nets whose sheet names contain `/`, because KiCad 10 escapes it. Avoid `/` in sheet names, then run *Update PCB from Schematic*.
 
 ## 5. Routing so the gate passes
 
-- In the interactive router, set the corner style to **45°** (not 90° or arcs unless the design calls for arcs), turn *Free angle mode* off, and turn *Optimize pad connections* and *Remove redundant tracks* on.
-- **Branch on pads, not on tracks.** Start each branch from a pad (e.g., the decoupling capacitor pad, then on to the IC pin). Use a zone or a plane for nets with many branches (GND, supplies).
-- Do not turn on a via: enter and leave a via on different layers, or straight through on the same layer.
+- In the interactive router, set the corner style to **45°**: not 90°, and not arcs unless the design calls for arcs. Turn *Free angle mode* off. Turn *Optimize pad connections* and *Remove redundant tracks* on.
+- **Branch on pads, not on tracks**. Start each branch from a pad (e.g., the decoupling capacitor pad, then on to the IC pin). Use a zone or a plane for nets with many branches (GND, supplies).
+- Do not turn on a via. Enter and leave a via on different layers, or go straight through on the same layer.
 - Set the grid to the pin pitch family (0.05 mm for metric parts, 0.0254/0.127 mm for inch parts) and route on it. Most jogs come from tracks ending off-grid on fine-pitch pads.
-- **Most tracks run horizontal or vertical; diagonals are short** (house style). Use 45° only for corner miters and short escapes from pads, a few track widths long, not for long runs across the board. A diagonal run is harder to review, packs worse next to its neighbours and blocks more routing channels. `check` measures it (`diagonal_length_pct`, `long_diagonals`), but the metric can't see intent: route clean, then look at the report's longest diagonals and straighten what has no reason.
-- Give each outer layer a preferred direction (for example F.Cu mostly horizontal, B.Cu mostly vertical) and change layer, not direction, for long crossings.
-- After each phase, run *Tools → Cleanup Tracks & Vias* (merge co-linear tracks, delete redundant vias, delete tracks unconnected at one end), then `check`.
-- Generated or scripted routing must emit only 0/45/90/135° segments with 45° corners, branch only on pads, and merge collinear segments before writing. Check it with `check --no-drc` before showing the user.
+- **Most tracks run horizontal or vertical; diagonals are short** (house style). Use 45° only for corner miters and short escapes from pads, a few track widths long, not long runs across the board. A diagonal run is harder to review, packs worse next to its neighbours and blocks more routing channels. `check` measures it (`diagonal_length_pct`, `long_diagonals`), but the metric cannot see intent. Route clean, then read the report's longest diagonals. Straighten what has no reason.
+- Give each outer layer a preferred direction (for example F.Cu mostly horizontal, B.Cu mostly vertical). For long crossings, change layer, not direction.
+- After each phase, run *Tools → Cleanup Tracks & Vias* (merge co-linear tracks, delete redundant vias, delete tracks unconnected at one end). Then run `check`.
+- Generated or scripted routing must emit only 0/45/90/135° segments with 45° corners. It must branch only on pads and merge collinear segments before it writes. Check it with `check --no-drc` before showing it to the user.
 
 ## 6. Pitfalls
 
-- Ordering at the absolute minimum: it is possible, not free. Minimum vias and track/space trigger surcharges or lower yield. Route at the design values; go to the minimum only locally, under a fine-pitch part.
-- Footprint libraries ignore your fab: thermal-via arrays at 0.2 mm drill, PTH annular rings below 0.15 mm, mask webs below 0.1 mm. The `apply` rules find them; fix the footprint, not the rule.
-- Net-class clearances for mains, HV or isolation come from the safety standard (IPC-2221C, IEC 62368-1), never from the fab profile. The fab number is only the floor. KiCad's creepage check only fires with a creepage rule; no script writes one (`pcb-copper` §5).
+- Ordering at the absolute minimum is possible, not free. Minimum vias and track/space trigger surcharges or lower yield. Route at the design values. Go to the minimum only locally, under a fine-pitch part.
+- Footprint libraries ignore your fab: thermal-via arrays at 0.2 mm drill, PTH annular rings below 0.15 mm, mask webs below 0.1 mm. The `apply` rules find them. Fix the footprint, not the rule.
+- Net-class clearances for mains, HV or isolation come from the safety standard (IPC-2221C, IEC 62368-1), never from the fab profile. The fab number is only the floor. KiCad's creepage check fires only with a creepage rule. No script writes one (`pcb-copper` §5).
 - Copper weight changes the minimums: thicker copper needs wider track/space (Seeed: 2 oz needs 10/10 mil, 3 oz 15/15 mil). Re-check the profile when you order heavy copper.
-- `--netclasses` only touches Default; power and HV classes need explicit values from the domain skill.
+- `--netclasses` only touches Default. Power and HV classes need explicit values from the domain skill.
 - A DRC exclusion is a decision someone must be able to defend. `check` ignores exclusions of copper-safety checks on purpose.
 - Run `check` on the saved board. DRC in a stale KiCad process can use cached project settings.
 
 ## 7. Checklist
 
 - [ ] Fab chosen and `apply` run with the right `--fab` and layer count; output ends with `loads OK`.
-- [ ] Stack-up roles right (template or `--stackup` with its reason); matched lines in a `DIFF_*` / `RF_*` class or in `--teardrop-exclude`.
+- [ ] Stack-up roles right (template, or `--stackup` with its reason). Matched lines in a `DIFF_*` / `RF_*` class or in `--teardrop-exclude`.
 - [ ] Impedance control ordered when any `DIFF_*` or `RF_*` class is used (JLCPCB: an order option, ±10 %).
 - [ ] Teardrops drawn in KiCad (*Edit → Edit Teardrops*) after routing; zones filled and saved.
 - [ ] Net classes set: Default from `--netclasses`, power/HV/USB from the domain skills.
 - [ ] Profile sources re-checked if the profile date is more than a few months old.
-- [ ] Every routing phase followed by Cleanup Tracks & Vias and `check --allow-unrouted`; shorts and clearance at 0 after every phase.
-- [ ] `silk.py apply` after placement and after any later move; `silk.py check` passes: references only, readable, on nothing.
-- [ ] Final `check` exits 0: no shorts, no clearance violations, nothing below the fab minimum, DRC and schematic parity clean, no unconnected or dangling items, every hard geometry and copper gate at 0.
+- [ ] Every routing phase followed by Cleanup Tracks & Vias and `check --allow-unrouted`. Shorts and clearance at 0 after every phase.
+- [ ] `silk.py apply` after placement and after any later move. `silk.py check` passes: references only, readable, on nothing.
+- [ ] Final `check` exits 0. No shorts, no clearance violations, nothing below the fab minimum. DRC and schematic parity clean, no unconnected or dangling items. Every hard geometry and copper gate at 0.
 - [ ] Soft-gate warnings explained or fixed; overrides justified in the PR.
 - [ ] Report (`--report`) attached to the PR or sent to the user.
 - [ ] Before ordering: the fab's own DFM analysis of the Gerbers reviewed (`hardware-project` Phase 4).
@@ -276,5 +310,5 @@ A board that departs from its template (e.g. power pours on an inner layer you c
 - [JLC-STACK] JLCPCB, *PCB Stackup* FAQ (JLC04161H-7628 core thickness). https://jlcpcb.com/quote/pcbOrderFaq/PCB%20Stackup
 - [SPRAAR7J] TI, *High-Speed Interface Layout Guidelines*, SPRAAR7J (Feb 2023), §2.4 reference planes and Table 3-1 stack-ups: ti.com/lit/pdf/SPRAAR7.
 - [SN75LVCP600S] TI, SN75LVCP600S datasheet, §11.1 Layout Guidelines (4-layer stack-up).
-- KiCad 10 teardrop format: the per-pad and per-via `teardrops` block and the `(attr (teardrop (type padvia)))` zones, as KiCad 10.0 writes them (read from a real motor-driver board, 2026-11-20). `check`'s copper gates were run on a real motor-driver board and a real robot-controller board; `apply`'s teardrop edit was not yet reopened in KiCad.
+- KiCad 10 teardrop format: the per-pad and per-via `teardrops` block and the `(attr (teardrop (type padvia)))` zones, as KiCad 10.0 writes them. Read from a real motor-driver board, 2026-11-20. `check`'s copper gates were run on a real motor-driver board and a real robot-controller board. `apply`'s teardrop edit was not yet reopened in KiCad.
 - Measurements in §2.2 and §4: KiCad 10.0.6 `kicad-cli pcb drc` on a real power-supply board, copies of it, and synthetic test boards, 2026-11-04.
