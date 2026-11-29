@@ -5,7 +5,7 @@ update it at every gate.
 
 ## What it is
 
-stepper-ble: 24 V stepper driver with Bluetooth LE, the hardware-design-skills worked example. No firmware repo
+stepper-ble: 24 V stepper driver with Bluetooth LE, the hardware-agent-kit worked example. No firmware repo
 (D-017). Built at JLCPCB, 4 layers.
 
 ## State

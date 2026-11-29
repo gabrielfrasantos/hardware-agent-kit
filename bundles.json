@@ -1,0 +1,5 @@
+{
+  "core":    { "description": "Project workflow, schematic, placement, fab rules, routing, review tools and the board reviewer.", "agents": ["board-reviewer"], "skills": ["hardware-project", "design-review", "schematic-capture", "pcb-design-rules", "pcb-copper", "pcb-placement", "pcb-routing", "reference-block"] },
+  "circuits": { "description": "Circuit rules: MCU support, power, analog, and SPICE simulation.", "agents": [], "skills": ["mcu-circuit-design", "power-circuit-design", "analog-circuit-design", "circuit-simulation"] },
+  "layout":  { "description": "Layout rules: power stages, 2.4 GHz RF, high-speed digital, wired interfaces.", "agents": [], "skills": ["power-pcb-layout", "rf-layout", "high-speed-digital-layout", "interface-layout"] }
+}

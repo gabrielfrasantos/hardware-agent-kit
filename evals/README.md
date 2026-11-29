@@ -1,7 +1,7 @@
 # Evals
 
 Do the skills make Claude's hardware work better, and by how much? Each case runs the same task through headless
-Claude Code **with** and **without** the plugin on a copy of a real board, and scores the result from the files against
+Claude Code **with** and **without** the kit on a copy of a real board, and scores the result from the files against
 the human baseline (the owner's own placement). See `docs/design.md` §5.
 
 This folder is the **generic harness**. The **cases live in each board repo** (`<board-repo>/evals/cases/*.json`),
@@ -84,8 +84,8 @@ placement gate's target (D25): ratsnest and crossings no worse than baseline × 
 
 ## Isolation
 
-`run.py` starts Claude with `--setting-sources project` (the work directory has no project settings, so your user
-settings and installed plugins don't load), `--strict-mcp-config` (no MCP servers) and, for `with-plugin` only,
-`--plugin-dir plugins/hardware-design`. It keeps the stream-json transcript, and the results list the skills Claude
-loaded, so a `without-plugin` run that loaded one of ours shows up. Flags checked against `claude --help` on
+`run.py` starts Claude with `--setting-sources project` (your user settings and installed plugins don't load) and
+`--strict-mcp-config` (no MCP servers). For `with-kit` only, it syncs every bundle into the work directory first. It
+keeps the stream-json transcript, and the results list the skills Claude loaded, so a `without-kit` run that loaded
+one of ours shows up. Flags checked against `claude --help` on
 2026-11-20.

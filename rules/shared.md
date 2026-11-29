@@ -1,0 +1,106 @@
+Canonical rules for Claude, Copilot and sub-agents on a KiCad board repository. Sections marked *(shared)* come from
+gabrielfrasantos/hardware-agent-kit: edit them there, not here. *(repo)* sections belong to this repository.
+*Exceptions* overrides a shared rule.
+
+## Behaviour *(shared)*
+
+- **Be as terse as possible.** No preamble or closing summary. Report file paths and pass/fail.
+  In a long task, give a one-line status when you start each new step.
+- Everything you write — docs, agent files, PR text — uses the fewest words that stay unambiguous.
+- Prose (docs, comments, agent files, commit and PR text) follows ASD-STE100 Simplified Technical English:
+  one word, one meaning; active voice; one instruction per sentence; sentences ≤ 20 words (procedures) or ≤ 25 (descriptions).
+- Ambiguous request: ask. Clear request: act.
+- Do only what was asked. No unrelated changes, no extra features.
+- Batch reads, don't re-read, prefer targeted edits.
+- Never change a shared section. Add a deviation to *Exceptions* only when the user approves it.
+
+## Workflow *(shared)*
+
+1. Read `docs/plan.md`. Work only in the current phase.
+   Do not start a phase before the owner signs off the gate of the previous phase.
+2. Read *Domain* and *Build*. Load the skill for the work (see *Skills*) before you start.
+3. Change the schematic in `scripts/schgen/`, not in the `.kicad_sch` files. Build it, then check it against intent.
+4. A changed decision gets a new `D-<NNN>` row in `docs/decisions.md`.
+   Mark the old row "Superseded by D-<NNN> (date)". Never delete it.
+5. Run the *Build* commands that the change touches. Fix each failure.
+   Never weaken a gate, a baseline or a test to get green.
+6. Run `trace.py` at each gate. Update `PROJECT_CONTEXT.md` at each gate.
+7. Design change: run the `board-reviewer` agent, or ask the user to run it. Fix each BLOCKER and MAJOR finding,
+   or record an accepted deviation in `docs/decisions.md`.
+8. Report changed files and the pass/fail of each command.
+
+## Commits & pull requests *(shared)*
+
+release-please makes the changelog and the version from these titles. It ignores a title that is not a Conventional Commit.
+
+- Write each commit title and each pull request title as a Conventional Commit: `<type>(<scope>)!: <summary>`.
+- Types: `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`, `ci`, `chore`.
+  Only `feat`, `fix` and `perf` go into the changelog.
+- Scope: the sheet, block or tool the change touches, e.g. `fix(power): ...`. Omit it if no single scope fits.
+- Breaking change: add `!` after the scope and a `BREAKING CHANGE:` footer.
+- Summary: imperative, sentence case, no full stop, ≤ 72 characters.
+
+## Sources *(shared)*
+
+- Every number needs a source: a datasheet (document ID and section), an app note, a standard, the fab's capability
+  page, a firmware file and line, or a script in `simulation/` that reproduces it.
+- A number without a source is marked **ASSUMPTION** and listed in the open items of its document.
+- The firmware is the requirement source. Each `docs/requirements.md` row traces to a firmware `REQ-*` ID,
+  a firmware file and line, or a `D-<NNN>`.
+- The datasheet wins over a skill. A decision that departs from a skill states the reason.
+
+## Parts & pins *(shared)*
+
+- Each BOM line has an LCSC number and an MPN (`library_check.py`). Check stock before each gate (`jlc_stock.py`).
+- The firmware's pin needs are in `pin-data/pin-needs.txt`.
+  `pins.py assign` writes `pin-data/pinmap.txt` after placement. A decision freezes it.
+
+## Layout *(shared)*
+
+- The owner places and locks the anchors. Never move a locked footprint.
+- Placement findings are proposals: the rule, the measured problem, the smallest move.
+- The owner routes the critical nets. Autoroute only the other nets (`pcb-routing`).
+- Board rules come from the fab profile (`pcb_rules.py apply`). Net classes come from `pcb-copper`.
+
+## Tools *(shared)*
+
+- KiCad 10 or later. The scripts read and write KiCad files as S-expressions and call `kicad-cli`.
+  No `pcbnew` (SWIG) code.
+- The skills and their scripts are in `.claude/skills/<skill>/`. `$HW` is `.claude/skills`.
+- Python packages: `pip install -r .claude/skills/requirements.txt`.
+
+## Skills *(shared)*
+
+Load the skill before the work, when it is installed:
+
+| Work | Skill |
+|---|---|
+| Project files, requirements, decisions, gates, exports, BOM and stock | `hardware-project` |
+| Scripted checks and the review package | `design-review` |
+| Schematic as code, library, netlist checks | `schematic-capture` |
+| Fab rules, teardrops, pours, layout-quality gates | `pcb-design-rules` |
+| Net classes | `pcb-copper` |
+| Board from schematic, placement, MCU pin assignment | `pcb-placement` |
+| Autorouting of non-critical nets | `pcb-routing` |
+| A vendor's layout block (RF, NFC, power stage) from `reference/` | `reference-block` |
+| MCU support circuits: supplies, decoupling, clocks, debug, GPIO, ESD | `mcu-circuit-design` |
+| Input protection, rails, bridges, gate drive, current sense | `power-circuit-design` |
+| Op-amps, references, ADC drive, sensors | `analog-circuit-design` |
+| SPICE suite in `simulation/` | `circuit-simulation` |
+| Power stages, high-current copper | `power-pcb-layout` |
+| 2.4 GHz radios | `rf-layout` |
+| Memories, displays, cameras, clocks | `high-speed-digital-layout` |
+| USB, CAN, RS-485, Ethernet, connector ESD | `interface-layout` |
+
+## Documentation *(shared)*
+
+- Update `docs/` with each design change.
+- One fact, one place: link, never restate.
+- Visuals: Mermaid or ASCII.
+
+## Review *(shared)*
+
+- The `board-reviewer` agent reviews. It is read-only and works from `review_exports/<board>/` (`export_review.py`).
+- `docs/requirements.md` is the contract, `simulation/REPORT.md` the evidence, `docs/decisions.md` the intent and
+  `docs/design-guide.md` the board rubric.
+- CI is a guardrail, not a review. Only the owner signs off a gate.

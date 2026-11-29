@@ -42,7 +42,7 @@ jobs:
       - name: Gates on the example
         working-directory: examples/stepper-ble
         env:
-          HW: ../../plugins/hardware-design/skills
+          HW: ../../skills
           PY: ${{ github.workspace }}/.venv/bin/python
           B: hardware/stepper-ble/stepper-ble.kicad_pcb
           KICAD10_SYMBOL_DIR: /usr/share/kicad-nightly/symbols

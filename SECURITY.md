@@ -7,9 +7,9 @@ open a public issue. Fixes ship in a patch release, which the changelog notes.
 
 ## What is in scope
 
-- The Python scripts under `plugins/` and `evals/`. They parse KiCad, Altium and vendor files that may come from
+- The Python scripts under `skills/`, `scripts/`, `adapters/` and `evals/`. They parse KiCad, Altium and vendor files that may come from
   third parties, and some make network calls (JLCPCB/LCSC parts data, datasheet downloads).
-- The GitHub workflows, and the settings and agent files the `hardware-project` scaffold writes into board repos.
+- The GitHub workflows, the `verify` action, and the files `sync` and the `hardware-project` scaffold write into board repos.
 
 A wrong design rule is not a security issue: open a **rule correction** issue with its primary source instead.
 

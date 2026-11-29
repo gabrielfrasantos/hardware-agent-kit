@@ -1,7 +1,7 @@
 # stepper-ble: design guide (the reviewer's rubric)
 
-The engineering rationale behind every check the `stepper-ble-board-reviewer` agent makes. Generic rules live in the
-`hardware-design` skills; this file holds only what is specific to this board: its risks, operating points and
+The engineering rationale behind every check the `board-reviewer` agent makes. Generic rules live in the
+kit's skills; this file holds only what is specific to this board: its risks, operating points and
 accepted deviations. The numbers and their sources are in the schematic's notes (sheets 1-7) and `docs/decisions.md`.
 
 ## 1. Power entry and protection

@@ -16,7 +16,7 @@ diff/
 *.rpt
 # Simulation raw output
 simulation/work/
-# Eval work directories (hardware-design-skills evals/run.py)
+# Eval work directories (hardware-agent-kit evals/run.py)
 evals/work/
 # Python
 __pycache__/
@@ -28,3 +28,7 @@ __pycache__/
 # Vendor datasheets and reference designs (copyrighted): fetched, never committed
 datasheets/
 reference/
+# Synced from the kit by CI (hardware_agent_kit.py sync); a real board repo commits them
+.claude/skills/
+.claude/agents/
+.github/

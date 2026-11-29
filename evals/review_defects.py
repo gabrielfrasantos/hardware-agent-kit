@@ -37,7 +37,7 @@ import shutil
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "plugins" / "hardware-design" / "skills" / "design-review" / "scripts"))
+sys.path.insert(0, str(ROOT / "skills" / "design-review" / "scripts"))
 import checks as C  # noqa: E402
 import design as D  # noqa: E402
 

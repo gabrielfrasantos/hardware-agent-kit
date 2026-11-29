@@ -1,7 +1,7 @@
 # Contributing
 
-Thanks for helping. This repository is a Claude Code plugin of hardware-design skills. A skill is followed literally
-by an agent designing a real board, so a wrong rule costs a respin. The bar is: **every rule traceable, every
+Thanks for helping. This repository is a kit of rules, agents and skills that board repos sync (D38). A skill is
+followed literally by an agent designing a real board, so a wrong rule costs a respin. The bar is: **every rule traceable, every
 script tested.**
 
 ## Ground rules
@@ -22,14 +22,21 @@ script tested.**
 7. **Change the plan with a decision.** `docs/design.md` records the decisions (D1, D2, ...). A change of
    direction adds one.
 
+8. **Write tersely.** Agent-facing text follows the *Behaviour* rule in `rules/shared.md`: ASD-STE100, sentences
+   ≤ 25 words. A skill description says what the skill does and when to use it, in about 40 words or less (D39).
+
 ## Layout
 
 ```
-plugins/hardware-design/skills/<skill-name>/
-├── SKILL.md             # front matter: name (= folder), description (when to use it)
-├── scripts/             # optional: tools the skill calls, with test_*.py next to them
+skills/<skill-name>/
+├── SKILL.md             # front matter: name (= folder), description (what, and when to use it)
+├── scripts/             # optional: tools the skill calls, with test_*.py next to them (not synced)
 └── profiles/            # optional: data with sources and a checked date
+agents/<name>/           # body.md, claude.yml, copilot.yml
+rules/                   # shared.md (synced into board repos), repo-template.md
 ```
+
+A new skill goes into a bundle in `bundles.json`.
 
 Skills may import from `pcb-design-rules/scripts` (the shared core: parser, geometry, `kicad-cli` calls) and from
 nothing else outside their own folder (D13).
@@ -39,8 +46,8 @@ nothing else outside their own folder (D13).
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt pytest ruff
 .venv/bin/python -m pytest -q                       # every skill's self-tests; no KiCad needed
-.venv/bin/ruff check --select F plugins evals       # pyflakes rules
-claude plugin validate .                            # marketplace and plugin manifests
+.venv/bin/ruff check --select F skills evals examples scripts adapters
+python3 scripts/hardware_agent_kit.py build --check # dist/ is current
 ```
 
 Tests build small synthetic KiCad 10 files, so they run without KiCad. If a change was also checked on a real

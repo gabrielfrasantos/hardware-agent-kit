@@ -1,75 +1,143 @@
-# stepper-ble: instructions for coding agents
+# stepper-ble — Agent Rules
 
-Read by any agent that follows the AGENTS.md convention; `CLAUDE.md` imports this file for Claude Code.
+<!-- hw-shared:begin 0.1.0 sha256:88e3e8e75c4089e3 -->
+Canonical rules for Claude, Copilot and sub-agents on a KiCad board repository. Sections marked *(shared)* come from
+gabrielfrasantos/hardware-agent-kit: edit them there, not here. *(repo)* sections belong to this repository.
+*Exceptions* overrides a shared rule.
 
-stepper-ble: 24 V stepper driver with Bluetooth LE. Firmware: none. The plan, with its phases and gates, is in `docs/plan.md`: read it before changing
-anything.
+## Behaviour *(shared)*
 
-## 1. Skills
+- **Be as terse as possible.** No preamble or closing summary. Report file paths and pass/fail.
+  In a long task, give a one-line status when you start each new step.
+- Everything you write — docs, agent files, PR text — uses the fewest words that stay unambiguous.
+- Prose (docs, comments, agent files, commit and PR text) follows ASD-STE100 Simplified Technical English:
+  one word, one meaning; active voice; one instruction per sentence; sentences ≤ 20 words (procedures) or ≤ 25 (descriptions).
+- Ambiguous request: ask. Clear request: act.
+- Do only what was asked. No unrelated changes, no extra features.
+- Batch reads, don't re-read, prefer targeted edits.
+- Never change a shared section. Add a deviation to *Exceptions* only when the user approves it.
 
-The `hardware-design` skills (github.com/gabrielfrasantos/hardware-design-skills; for Claude Code, the plugin registered in
-`.claude/settings.json`) hold the design rules and the tools. Read the matching skill's `SKILL.md` before the work:
+## Workflow *(shared)*
+
+1. Read `docs/plan.md`. Work only in the current phase.
+   Do not start a phase before the owner signs off the gate of the previous phase.
+2. Read *Domain* and *Build*. Load the skill for the work (see *Skills*) before you start.
+3. Change the schematic in `scripts/schgen/`, not in the `.kicad_sch` files. Build it, then check it against intent.
+4. A changed decision gets a new `D-<NNN>` row in `docs/decisions.md`.
+   Mark the old row "Superseded by D-<NNN> (date)". Never delete it.
+5. Run the *Build* commands that the change touches. Fix each failure.
+   Never weaken a gate, a baseline or a test to get green.
+6. Run `trace.py` at each gate. Update `PROJECT_CONTEXT.md` at each gate.
+7. Design change: run the `board-reviewer` agent, or ask the user to run it. Fix each BLOCKER and MAJOR finding,
+   or record an accepted deviation in `docs/decisions.md`.
+8. Report changed files and the pass/fail of each command.
+
+## Commits & pull requests *(shared)*
+
+release-please makes the changelog and the version from these titles. It ignores a title that is not a Conventional Commit.
+
+- Write each commit title and each pull request title as a Conventional Commit: `<type>(<scope>)!: <summary>`.
+- Types: `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`, `ci`, `chore`.
+  Only `feat`, `fix` and `perf` go into the changelog.
+- Scope: the sheet, block or tool the change touches, e.g. `fix(power): ...`. Omit it if no single scope fits.
+- Breaking change: add `!` after the scope and a `BREAKING CHANGE:` footer.
+- Summary: imperative, sentence case, no full stop, ≤ 72 characters.
+
+## Sources *(shared)*
+
+- Every number needs a source: a datasheet (document ID and section), an app note, a standard, the fab's capability
+  page, a firmware file and line, or a script in `simulation/` that reproduces it.
+- A number without a source is marked **ASSUMPTION** and listed in the open items of its document.
+- The firmware is the requirement source. Each `docs/requirements.md` row traces to a firmware `REQ-*` ID,
+  a firmware file and line, or a `D-<NNN>`.
+- The datasheet wins over a skill. A decision that departs from a skill states the reason.
+
+## Parts & pins *(shared)*
+
+- Each BOM line has an LCSC number and an MPN (`library_check.py`). Check stock before each gate (`jlc_stock.py`).
+- The firmware's pin needs are in `pin-data/pin-needs.txt`.
+  `pins.py assign` writes `pin-data/pinmap.txt` after placement. A decision freezes it.
+
+## Layout *(shared)*
+
+- The owner places and locks the anchors. Never move a locked footprint.
+- Placement findings are proposals: the rule, the measured problem, the smallest move.
+- The owner routes the critical nets. Autoroute only the other nets (`pcb-routing`).
+- Board rules come from the fab profile (`pcb_rules.py apply`). Net classes come from `pcb-copper`.
+
+## Tools *(shared)*
+
+- KiCad 10 or later. The scripts read and write KiCad files as S-expressions and call `kicad-cli`.
+  No `pcbnew` (SWIG) code.
+- The skills and their scripts are in `.claude/skills/<skill>/`. `$HW` is `.claude/skills`.
+- Python packages: `pip install -r .claude/skills/requirements.txt`.
+
+## Skills *(shared)*
+
+Load the skill before the work, when it is installed:
 
 | Work | Skill |
 |---|---|
 | Project files, requirements, decisions, gates, exports, BOM and stock | `hardware-project` |
-| Schematic (schgen sheets in `scripts/schgen/`), library, netlist checks | `schematic-capture` |
-| MCU support circuitry, decoupling, clocks, debug, GPIO/ESD | `mcu-circuit-design` |
-| Op amps, references, ADC drive, sensors | `analog-circuit-design` |
+| Scripted checks and the review package | `design-review` |
+| Schematic as code, library, netlist checks | `schematic-capture` |
+| Fab rules, teardrops, pours, layout-quality gates | `pcb-design-rules` |
+| Net classes | `pcb-copper` |
+| Board from schematic, placement, MCU pin assignment | `pcb-placement` |
+| Autorouting of non-critical nets | `pcb-routing` |
+| A vendor's layout block (RF, NFC, power stage) from `reference/` | `reference-block` |
+| MCU support circuits: supplies, decoupling, clocks, debug, GPIO, ESD | `mcu-circuit-design` |
+| Input protection, rails, bridges, gate drive, current sense | `power-circuit-design` |
+| Op-amps, references, ADC drive, sensors | `analog-circuit-design` |
 | SPICE suite in `simulation/` | `circuit-simulation` |
-| Fab rules, teardrops, pours, layout-quality gate | `pcb-design-rules` |
-| Net classes (`PWR_<I>A`, `GND`, `SIGNAL`, ...) | `pcb-copper` |
-| Placement, MCU pin assignment | `pcb-placement` |
-| Power circuits: input protection, rails, bridges, gate drive, current sense | `power-circuit-design` |
 | Power stages, high-current copper | `power-pcb-layout` |
-| Copying a vendor's layout block (RF, NFC, power stage) from `reference/` | `reference-block` |
-| USB, CAN, RS-485, Ethernet, connector ESD | `interface-layout` |
-| Memories, displays, cameras, clocks | `high-speed-digital-layout` |
 | 2.4 GHz radios | `rf-layout` |
+| Memories, displays, cameras, clocks | `high-speed-digital-layout` |
+| USB, CAN, RS-485, Ethernet, connector ESD | `interface-layout` |
 
-`$HW` below is the plugin's `skills/` folder (in CI: the pinned checkout, `.hw-skills/plugins/hardware-design/skills`).
+## Documentation *(shared)*
 
-## 2. Sources of truth
+- Update `docs/` with each design change.
+- One fact, one place: link, never restate.
+- Visuals: Mermaid or ASCII.
 
-- **Requirement sources.** This board has no firmware repo (D-017): every row of `docs/requirements.md` traces to a
-  decision in `docs/decisions.md` or a skill section. `python3 $HW/hardware-project/scripts/trace.py` checks it.
-- **Decisions** live in `docs/decisions.md` (D-xxx). A changed decision gets a new row; the old one is marked
-  "Superseded by D-yyy", never edited away.
-- **Schematic:** `scripts/schgen/` (`python3 $HW/schematic-capture/scripts/schgen.py build scripts/schgen/config.py`).
-  Values come from the design calculations; the schematic is the source for simulation and layout.
-- **Pins:** the firmware's needs in `pin-data/pin-needs.txt`; the pin map `pin-data/pinmap.txt` is written by
-  `pins.py assign` after placement and frozen by a decision.
-- **Parts:** every BOM line has an LCSC number and an MPN (`library_check.py`); stock is checked before a gate.
+## Review *(shared)*
 
-## 3. Rules
+- The `board-reviewer` agent reviews. It is read-only and works from `review_exports/<board>/` (`export_review.py`).
+- `docs/requirements.md` is the contract, `simulation/REPORT.md` the evidence, `docs/decisions.md` the intent and
+  `docs/design-guide.md` the board rubric.
+- CI is a guardrail, not a review. Only the owner signs off a gate.
+<!-- hw-shared:end -->
 
-- Every number needs a source: a datasheet (ID and section), an app note, a firmware file and line, or a script in
-  `simulation/` that reproduces it. Unsourced numbers are marked **ASSUMPTION** and listed in the doc's open items.
-- Fab and assembler: jlcpcb; 4 layers. Design rules: `pcb-design-rules` (`pcb_rules.py apply --fab jlcpcb`).
-- Phases have gates (`docs/plan.md`). Do not start a phase before the owner signs off the previous gate.
-- Layout: the owner places and locks the anchors; they never move (`power-pcb-layout` §1, `pcb-placement` §1).
-- Visuals in docs: Mermaid or ASCII only.
+## Domain *(repo)*
 
-## 4. Commands
+- Board: 24 V stepper driver (DRV8711, eight external FETs) with Bluetooth LE (STM32WB55CG, PCB antenna).
+- Firmware: none.
+- Fab and assembler: jlcpcb, 4 layers.
+- MCU: `U401`. Public worked example of the kit; placed, not routed.
+
+## Build *(repo)*
 
 ```bash
-python3 $HW/schematic-capture/scripts/schgen.py build scripts/schgen/config.py     # schematic
-python3 $HW/schematic-capture/scripts/schgen.py check scripts/schgen/config.py     # netlist == intent
-python3 $HW/schematic-capture/scripts/library_check.py hardware/stepper-ble/stepper-ble.kicad_pcb
+HW=.claude/skills
+B=hardware/stepper-ble/stepper-ble.kicad_pcb
+python3 $HW/schematic-capture/scripts/schgen.py build scripts/schgen/config.py
+python3 $HW/schematic-capture/scripts/schgen.py check scripts/schgen/config.py
+python3 $HW/schematic-capture/scripts/library_check.py $B
 python3 $HW/pcb-copper/scripts/netclasses.py apply hardware/stepper-ble/stepper-ble.kicad_pro
 python3 $HW/pcb-design-rules/scripts/pcb_rules.py apply hardware/stepper-ble/stepper-ble.kicad_pro --fab jlcpcb --netclasses
-python3 $HW/pcb-placement/scripts/place.py gate hardware/stepper-ble/stepper-ble.kicad_pcb
-python3 $HW/pcb-placement/scripts/pins.py assign hardware/stepper-ble/stepper-ble.kicad_pcb --mcu U401 --needs pin-data/pin-needs.txt --out pin-data/pinmap.txt
-python3 $HW/pcb-design-rules/scripts/pcb_rules.py check hardware/stepper-ble/stepper-ble.kicad_pcb --report pcb-quality.md
-python3 $HW/pcb-copper/scripts/netclasses.py check hardware/stepper-ble/stepper-ble.kicad_pcb
+python3 $HW/pcb-placement/scripts/sync.py $B
+python3 $HW/pcb-placement/scripts/place.py gate $B
+python3 $HW/pcb-placement/scripts/pins.py assign $B --mcu U401 --needs pin-data/pin-needs.txt --out pin-data/pinmap.txt
+python3 $HW/pcb-design-rules/scripts/pcb_rules.py check $B --report pcb-quality.md
+python3 $HW/pcb-copper/scripts/netclasses.py check $B
 python3 $HW/hardware-project/scripts/trace.py
 python3 $HW/hardware-project/scripts/export_bom.py && python3 $HW/hardware-project/scripts/jlc_stock.py bom/bom.csv --boards 5
-python3 $HW/hardware-project/scripts/export_review.py      # review_exports/stepper-ble/ for the reviewer agent
-python3 $HW/hardware-project/scripts/export_jlcpcb.py      # manufacturing/stepper-ble/
+python3 $HW/hardware-project/scripts/export_review.py
+python3 $HW/hardware-project/scripts/export_jlcpcb.py
 ```
 
-## 5. Review
+## Exceptions *(repo)*
 
-Design reviews use the `stepper-ble-board-reviewer` agent (`.claude/agents/`; other agents: follow that file as the reviewer's brief): read-only, works from
-`review_exports/stepper-ble/`, with `docs/requirements.md` as the contract, `simulation/REPORT.md` as the evidence,
-`docs/decisions.md` as intent and `docs/design-guide.md` as the rubric. CI is a guardrail, not a review.
+- No firmware repo (D-017): each `docs/requirements.md` row traces to a decision or a skill section.
+- `.claude/skills/`, `.claude/agents/` and `.github/` are synced by CI, not committed: the kit holds the sources.
