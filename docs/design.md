@@ -254,6 +254,8 @@ Status G3 (2026-11-30): built. `templates/docs/requirements.md` has `HW-MEC-001/
 | H2 | Hardware revision detection | `mcu-circuit-design` gets a section: ID straps or an ADC divider ladder, sized so each revision reads one code across tolerance and temperature *(derived)*. `board.json` carries the code of this revision. | the section cites its sources; a test checks the ladder arithmetic |
 | H3 | Firmware side (embedded-agent-kit) | A `REQ-<AREA>-<NNN>` rule in its shared rules. A skill `hw-interface`: write `pin-needs.txt` from the roadmap specs, read `board.json`, report a firmware pin use the board does not have. | `trace.py --firmware` passes on a firmware repo with the new IDs; the skill's check fails on a planted wrong pin |
 
+Status H1 (2026-11-30): built. `pins.py export [--check]` writes `pin-data/board.json` (functions, rails, grounds, MCU, revision); the example commits it and CI checks it. Voltage parsing moved to the shared `pcb-design-rules/scripts/nets.py` (D13).
+
 ### Phase I: production (needs H1)
 
 | # | Item | Deliverable | Done when |

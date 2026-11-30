@@ -19,6 +19,7 @@ python3 $HW/pcb-copper/scripts/netclasses.py apply hardware/<board>/<board>.kica
 python3 $HW/pcb-placement/scripts/sync.py $B
 python3 $HW/pcb-placement/scripts/place.py gate $B
 python3 $HW/pcb-placement/scripts/pins.py check $B --mcu <U?> --needs pin-data/pin-needs.txt
+python3 $HW/pcb-placement/scripts/pins.py export $B --mcu <U?> --needs pin-data/pin-needs.txt --check   # without --check: write it
 python3 $HW/pcb-design-rules/scripts/pcb_rules.py check $B --report pcb-quality.md
 python3 $HW/pcb-copper/scripts/netclasses.py check $B
 python3 $HW/hardware-project/scripts/revision.py check

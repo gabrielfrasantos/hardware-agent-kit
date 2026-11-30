@@ -186,8 +186,12 @@ Hardware is hard to change and firmware is easy, so **the hardware picks the pin
    2. Rebuild.
    3. Run *Update PCB from Schematic*.
    4. Log the pin-map freeze as a decision.
-   5. Give `pinmap.txt` to the firmware.
+   5. Run `pins.py export` (step 7). Give `pin-data/board.json` to the firmware.
 6. **Check** any assignment against the needs: `pins.py check board.kicad_pcb --mcu U301 --needs pin-needs.txt`. It exits 1 if a function sits on a pin without its signal, a group mixes instances, or a signal is on two pins.
+7. **Export** the board description for firmware (D41, JSON only): `pins.py export board.kicad_pcb --mcu U301 --needs pin-needs.txt` writes `pin-data/board.json`.
+   - Per function: pin, pad, signal, peripheral, interrupt line, group. Per rail: its voltage, from the net class `_<V>V`, else the net name, else `--voltage NET=V`. The grounds, the MCU and the revision (the board's title block).
+   - Sorted, no timestamps: a pin or rail change shows as a diff. `--check` exits 1 when the committed file differs (CI).
+   - It refuses to export while `check` fails.
 
 Measured on the same board (37 functions, STM32WB55 VFQFPN68, 47 free I/O pads): `check` passes the board's pin map. With the needs as capabilities, `assign` takes under 2 s. It finds a map with 1378 mm total distance, against 1465 mm for the current one (−6 %). The gain is small because that board was placed around its pins. The tool's value is on a new board, where you place the clusters first.
 
