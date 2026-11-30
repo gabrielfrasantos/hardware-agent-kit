@@ -259,6 +259,8 @@ Status H1 (2026-11-30): built. `pins.py export [--check]` writes `pin-data/board
 
 Status H2 (2026-11-30): built. `mcu-circuit-design` §11 *Hardware revision ID* (digital straps, ADC ladder per [AN1775]); `scripts/board_id.py` sizes E96 ladders and proves each worst case stays in its window; `pins.py export --hw-id` writes the code into `board.json`. ST AN2834 was not readable (HTTP 503) and is not cited.
 
+Status H3 (2026-11-30): built in embedded-agent-kit (embedded-pro/embedded-agent-kit#21): shared rule `REQ-<AREA>-<NNN>`; bundle `hardware`, skill `hw-interface` (`hardware/pin-needs.txt`, `hw_interface.py check` against `board.json`, `ids`). Checked against this repo's example: its needs pass against its `board.json`; `trace.py --firmware` passes on the new IDs and fails on a missing one. Phase H done.
+
 ### Phase I: production (needs H1)
 
 | # | Item | Deliverable | Done when |
