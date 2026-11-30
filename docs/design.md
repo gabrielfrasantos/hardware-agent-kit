@@ -244,6 +244,8 @@ Status G1 (2026-11-30): built. `revision.py` (check, apply, tag), `silk.py` revi
 
 Status G2 (2026-11-30): built. `templates/docs/bringup.md` has the standard order (B1–B10); `trace.py` cross-checks it against the `B` requirements. The example's 8 steps close all its `B` requirements.
 
+Status G3 (2026-11-30): built. `templates/docs/requirements.md` has `HW-MEC-001/002` (outline, envelope, connector positions) and `HW-ENV-001/002` (temperature, humidity, coating); `export_release.py` adds `<board>.step`; CI builds the example's release zip and checks the STEP file is in it.
+
 ### Phase H: hardware–firmware interface (needs G1)
 
 | # | Item | Deliverable | Done when |

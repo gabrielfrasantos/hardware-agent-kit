@@ -204,6 +204,9 @@ class Scaffold(unittest.TestCase):
         for f in d.rglob("*"):
             if f.is_file():
                 self.assertNotIn("{{", f.read_text(), f)
+        reqs = (d / "docs/requirements.md").read_text()
+        for rid in ("HW-MEC-001", "HW-MEC-002", "HW-ENV-001", "HW-ENV-002"):
+            self.assertIn(f"| {rid} |", reqs)
         self.assertFalse((d / ".claude").exists())
         self.assertEqual(trace.check(d)["errors"], [])
 
@@ -246,6 +249,21 @@ class Scripts(unittest.TestCase):
         for name in names:
             r = subprocess.run([sys.executable, str(HERE / f"{name}.py"), "--help"], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, f"{name}: {r.stderr[-300:]}")
+
+    def test_release_has_the_step_model(self):
+        import export_release as E
+        seen, real = [], E.run
+        E.run = lambda cli, args, label: seen.append(args) or True
+        try:
+            E.export_step("kicad-cli")
+        finally:
+            E.run = real
+        args = seen[0]
+        self.assertEqual(args[:3], ["pcb", "export", "step"])
+        self.assertEqual(pathlib.Path(args[args.index("-o") + 1]).name, f"{E.PROJECT_NAME}.step")
+        self.assertEqual(args[-1], str(E.PCB_FILE))
+        src = (HERE / "export_release.py").read_text()
+        self.assertLess(src.index("    export_step(cli)"), src.index("    zip_path = zip_bundle(version)"))
 
     def test_bom_export_uses_the_given_kicad_cli(self):
         # kicad-cli is often not on PATH on Windows: the BOM step must get the path the export was given
