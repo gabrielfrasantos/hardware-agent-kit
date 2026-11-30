@@ -70,6 +70,7 @@ The sync writes `AGENTS.md`, `CLAUDE.md`, the skills and the reviewer. The scaff
 
     Zero requirements checked is never a pass: a wrong `--root` or CI working folder fails.
   - **Warnings:** a requirement citing a superseded decision; decisions no requirement cites; a table row whose ID isn't `HW-<AREA>-<NNN>` (not checked).
+  - **Bring-up warnings** (`docs/bringup.md`, the column headed *Closes*): a requirement verified by `B` that no step closes; a step a requirement names (`B (B3)`) that the file does not have, or that does not close it; a step that closes an unknown `HW-*` ID.
 
   On a real robot-controller board it passes (33 requirements, 61 decisions). 7 requirements still cite a superseded decision.
 - **Revision** (D40): `REV` in `scripts/schgen/config.py` is the board revision. `schgen` writes it into the schematic title blocks. `revision.py apply` writes it into the board's title block and adds the silkscreen text `Rev ${REVISION}`. `revision.py check` fails when a sheet, the board, the silkscreen or a `<board>-v*` tag on HEAD shows another revision. The release tag is `<board>-v<REV>` (`revision.py tag`).

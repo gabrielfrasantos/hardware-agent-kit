@@ -6,12 +6,15 @@
 Reads the Markdown tables:
   docs/requirements.md   | HW-<AREA>-<NNN> | requirement | source | verify |
   docs/decisions.md      | D-<NNN> | decision | rejected | rationale |   ("Superseded by D-xxx" in the row)
+  docs/bringup.md        | <step> | ... | Closes | ... |                 (optional; the column headed "Closes")
 and checks:
   errors    a duplicate requirement or decision ID; a requirement with no source or no verification method; a
             verification that is not R (review), S[n] (simulation), B (bring-up) or T (test); a D-xxx cited that
             decisions.md does not have; with --firmware, a REQ-* cited that the firmware repo does not contain
   warnings  a requirement that cites a superseded decision (cite the decision in force); a decision that no
-            requirement cites (fine for many decisions, listed so they can be looked at)
+            requirement cites (fine for many decisions, listed so they can be looked at); bring-up: a requirement
+            verified by B that no bring-up step closes, a step it names in its notes ("B (B3)") that bringup.md
+            does not have, and an HW-* ID a step closes that requirements.md does not have
   inputs    the resolved paths are printed. A missing root or file is an error, and so is a requirements file
             with no recognized requirement: table rows with another ID (named), or empty tables (pass
             --allow-empty for a scaffold that has none yet). Rows with an unrecognized ID beside recognized ones
@@ -142,7 +145,53 @@ def check(root, firmware=None, allow_empty=False):
     for did in dseen:
         if did not in cited and did not in superseded:
             warnings.append(f"{did} is cited by no requirement")
-    return dict(base, requirements=len(reqs), decisions=len(decs), superseded=len(superseded))
+    steps = bringup(root, reqs, seen, warnings)
+    return dict(base, requirements=len(reqs), decisions=len(decs), superseded=len(superseded), bringup_steps=steps)
+
+
+def bringup(root, reqs, known, warnings):
+    """Cross-check docs/bringup.md against the B requirements; returns the number of bring-up steps."""
+    path = os.path.join(root, "docs", "bringup.md")
+    needs_b = []
+    for rid, c, n in reqs:
+        if len(c) >= 3:
+            verify = c[-1]
+            if any(VERIFY.match(t.strip()) and t.strip().startswith("B")
+                   for t in re.sub(r"\([^)]*\)", "", verify).split(",")):
+                needs_b.append((rid, n, re.findall(r"\bB\d+\b", " ".join(re.findall(r"\(([^)]*)\)", verify)))))
+    if not os.path.isfile(path):
+        if needs_b:
+            warnings.append(f"bringup.md: missing; {len(needs_b)} requirement(s) are verified by bring-up (B)")
+        return 0
+    closes, step_ids, col = {}, set(), None
+    with open(path, encoding="utf-8") as f:
+        for n, line in enumerate(f, 1):
+            m = TABLE_ROW.match(line.strip())
+            if not m or SEPARATOR.match(line.strip()):
+                continue
+            row = cells(m.group(1))
+            if col is None:
+                col = next((i for i, h in enumerate(row) if h.lower() == "closes"), None)
+                continue
+            if col >= len(row) or not row[0]:
+                continue
+            step_ids.add(row[0])
+            for rid in re.findall(r"\bHW-[A-Z0-9]+-\d+\b", row[col]):
+                closes.setdefault(rid, []).append(row[0])
+                if rid not in known:
+                    warnings.append(f"bringup.md:{n}: step {row[0]} closes {rid}, which requirements.md does not have")
+    if col is None:
+        warnings.append("bringup.md: no table with a 'Closes' column")
+        return 0
+    for rid, n, named in needs_b:
+        if rid not in closes:
+            warnings.append(f"requirements.md:{n}: {rid} is verified by bring-up, but no bringup.md step closes it")
+        for s in named:
+            if s not in step_ids:
+                warnings.append(f"requirements.md:{n}: {rid} names bring-up step {s}, which bringup.md does not have")
+            elif s not in closes.get(rid, []):
+                warnings.append(f"requirements.md:{n}: {rid} names step {s}, but {s} does not close it")
+    return len(step_ids)
 
 
 def main(argv=None):
@@ -155,7 +204,8 @@ def main(argv=None):
     a = ap.parse_args(argv)
     r = check(a.root, a.firmware, a.allow_empty)
     print(f"requirements: {r['requirements_file']}\ndecisions:    {r['decisions_file']}")
-    print(f"{r['requirements']} requirements, {r['decisions']} decisions ({r['superseded']} superseded)")
+    print(f"{r['requirements']} requirements, {r['decisions']} decisions ({r['superseded']} superseded), "
+          f"{r.get('bringup_steps', 0)} bring-up steps")
     for e in r["errors"]:
         print("ERROR  ", e)
     for w in r["warnings"][:40]:

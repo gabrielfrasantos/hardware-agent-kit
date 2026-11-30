@@ -118,6 +118,25 @@ class Trace(unittest.TestCase):
         self.assertEqual(len(errors), 1)
         self.assertIn("REQ-DRIVE-099", errors[0])
 
+    def test_bringup_closes_every_b_requirement(self):
+        d = self.repo("| HW-PWR-001 | rails | D-001 | R, B (B1) |\n| HW-RF-001 | link | D-001 | B (B2) |\n"
+                      "| HW-MEC-001 | size | D-001 | R |\n", "| D-001 | x | y | z |\n")
+        bring = d / "docs" / "bringup.md"
+        bring.write_text("| # | Step | Closes | Pass | Result |\n|---|---|---|---|---|\n"
+                         "| B1 | rails | HW-PWR-001 | ok | |\n| B2 | VNA | HW-RF-001 | ok | |\n")
+        r = trace.check(d)
+        self.assertEqual((r["errors"], r["bringup_steps"]), ([], 2))
+        self.assertFalse([w for w in r["warnings"] if "bring" in w], r["warnings"])
+        bring.write_text("| # | Step | Closes | Pass | Result |\n|---|---|---|---|---|\n"
+                         "| B1 | rails | HW-PWR-001, HW-XX-009 | ok | |\n")
+        w = [x for x in trace.check(d)["warnings"] if "bring" in x or "step" in x]
+        self.assertEqual(len(w), 3, w)                    # RF not closed, B2 missing, HW-XX-009 unknown
+        self.assertTrue(any("HW-RF-001 is verified by bring-up" in x for x in w))
+        self.assertTrue(any("step B2" in x for x in w))
+        self.assertTrue(any("HW-XX-009" in x for x in w))
+        bring.unlink()
+        self.assertTrue(any("bringup.md: missing" in x for x in trace.check(d)["warnings"]))
+
     def test_firmware_ids_of_any_shape(self):
         d = self.repo("| HW-DRV-001 | a | REQ-MOTOR-OC-001, REQ-12, REQ-X-9 | R |\n", "")
         fw = pathlib.Path(tempfile.mkdtemp())
