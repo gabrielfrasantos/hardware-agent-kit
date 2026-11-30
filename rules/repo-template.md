@@ -22,6 +22,7 @@ python3 $HW/pcb-placement/scripts/pins.py check $B --mcu <U?> --needs pin-data/p
 python3 $HW/pcb-placement/scripts/pins.py export $B --mcu <U?> --needs pin-data/pin-needs.txt --check   # without --check: write it
 python3 $HW/pcb-design-rules/scripts/pcb_rules.py check $B --report pcb-quality.md
 python3 $HW/pcb-copper/scripts/netclasses.py check $B
+python3 $HW/production-test/scripts/testpoints.py check $B --fixture flying-probe   # the fixture HW-MFG-002 names
 python3 $HW/hardware-project/scripts/revision.py check
 python3 $HW/hardware-project/scripts/trace.py           # add --firmware <firmware checkout>
 python3 $HW/hardware-project/scripts/export_bom.py && python3 $HW/hardware-project/scripts/jlc_stock.py bom/bom.csv --boards 5

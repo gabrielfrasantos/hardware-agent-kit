@@ -89,6 +89,7 @@ Load the skill before the work, when it is installed:
 | Board from schematic, placement, MCU pin assignment | `pcb-placement` |
 | Autorouting of non-critical nets | `pcb-routing` |
 | A vendor's layout block (RF, NFC, power stage) from `reference/` | `reference-block` |
+| Test points and fixture access for production test | `production-test` |
 | MCU support circuits: supplies, decoupling, clocks, debug, GPIO, ESD | `mcu-circuit-design` |
 | Input protection, rails, bridges, gate drive, current sense | `power-circuit-design` |
 | Op-amps, references, ADC drive, sensors | `analog-circuit-design` |

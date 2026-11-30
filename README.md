@@ -45,6 +45,7 @@ itself and is not added in cloud sessions. Plain files work everywhere (D38).
 | | [`pcb-placement`](skills/pcb-placement/SKILL.md) | Board from schematic headless, placement around locked anchors, assembly gate, MCU pin assignment |
 | | [`pcb-routing`](skills/pcb-routing/SKILL.md) | Freerouting for the non-critical nets, headless |
 | | [`reference-block`](skills/reference-block/SKILL.md) | Copy a vendor's layout block and check it stays intact |
+| | [`production-test`](skills/production-test/SKILL.md) | Test access per fixture type (bed of nails, flying probe, programming pads): coverage, size, spacing, clearance |
 | `circuits` | [`mcu-circuit-design`](skills/mcu-circuit-design/SKILL.md) | Supplies, decoupling, reset/boot, clocks, debug, GPIO protection, ESD |
 | | [`power-circuit-design`](skills/power-circuit-design/SKILL.md) | Input protection, rails, bridges, gate drive, current sense, thermal |
 | | [`analog-circuit-design`](skills/analog-circuit-design/SKILL.md) | Op-amps, references, ADC drive, sensor front ends |
