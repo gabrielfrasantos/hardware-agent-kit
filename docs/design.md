@@ -256,6 +256,8 @@ Status G3 (2026-11-30): built. `templates/docs/requirements.md` has `HW-MEC-001/
 
 Status H1 (2026-11-30): built. `pins.py export [--check]` writes `pin-data/board.json` (functions, rails, grounds, MCU, revision); the example commits it and CI checks it. Voltage parsing moved to the shared `pcb-design-rules/scripts/nets.py` (D13).
 
+Status H2 (2026-11-30): built. `mcu-circuit-design` §11 *Hardware revision ID* (digital straps, ADC ladder per [AN1775]); `scripts/board_id.py` sizes E96 ladders and proves each worst case stays in its window; `pins.py export --hw-id` writes the code into `board.json`. ST AN2834 was not readable (HTTP 503) and is not cited.
+
 ### Phase I: production (needs H1)
 
 | # | Item | Deliverable | Done when |

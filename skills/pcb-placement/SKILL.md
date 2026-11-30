@@ -192,6 +192,7 @@ Hardware is hard to change and firmware is easy, so **the hardware picks the pin
    - Per function: pin, pad, signal, peripheral, interrupt line, group. Per rail: its voltage, from the net class `_<V>V`, else the net name, else `--voltage NET=V`. The grounds, the MCU and the revision (the board's title block).
    - Sorted, no timestamps: a pin or rail change shows as a diff. `--check` exits 1 when the committed file differs (CI).
    - It refuses to export while `check` fails.
+   - `--hw-id <code>` adds the hardware revision code firmware reads (`mcu-circuit-design` §11).
 
 Measured on the same board (37 functions, STM32WB55 VFQFPN68, 47 free I/O pads): `check` passes the board's pin map. With the needs as capabilities, `assign` takes under 2 s. It finds a map with 1378 mm total distance, against 1465 mm for the current one (−6 %). The gain is small because that board was placed around its pins. The tool's value is on a new board, where you place the clusters first.
 

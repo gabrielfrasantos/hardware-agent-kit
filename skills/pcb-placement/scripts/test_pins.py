@@ -127,6 +127,12 @@ class Pins(unittest.TestCase):
         self.assertEqual(d["functions"]["INT"]["interrupt"], "EXTI1")
         self.assertEqual((d["rails"], d["grounds"], d["mcu"]["ref"]), ({"+3V3": 3.3, "VM": 24.0}, ["GND"], "U1"))
         self.assertEqual(export(b, "--voltage", "VM=24", "--check"), 0, "a fresh export matches")
+        self.assertIsNone(d["hardware_id"])
+        self.assertEqual(export(b, "--voltage", "VM=24", "--hw-id", "3"), 0)
+        with open(out) as f:
+            self.assertEqual(json.load(f)["hardware_id"], 3)
+        self.assertEqual(export(b, "--voltage", "VM=24", "--check"), 1, "dropping the code is a change")
+        self.assertEqual(export(b, "--voltage", "VM=24"), 0)
         moved = self.board({"5": "SCK", "6": "MOSI", "7": "INT", "8": "+3V3"}, part("R1", 60, 50, "VM"),
                            part("R2", 61, 50, "GND"))
         self.assertEqual(export(moved, "--voltage", "VM=24", "--check"), 1, "a moved pin makes the file stale")

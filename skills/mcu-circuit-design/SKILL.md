@@ -299,6 +299,17 @@ The 20-pin Debug+ETM connector has the same first 10 pins [SEGGER][Keil].
 
   The FETs drop only I·R_DS(on). Clamp V_GS to the FET rating.
 - **Sequencing.** While the MCU is unpowered, do not drive an I/O above its unpowered limits [AN1709][AN4899].
+- **Hardware revision ID.** Firmware reads the board revision at start-up. Pick one scheme and record it, with each revision's code, in `docs/decisions.md`. `pins.py export --hw-id <code>` writes the code into `board.json`.
+  - **Digital straps:** k I/O pins give 2^k codes. Strap each pin to the supply or to ground through a resistor. Fit or omit it per revision.
+    - Do not use boot, strap or debug pins: their level at reset matters.
+    - Read with the internal pull off. Else the strap must win against it: V_pin = V_DD · R_pull / (R_pull + R_strap) ≥ V_IH, with R_pull at its datasheet minimum *(derived)*.
+    - Input leakage: R_strap · I_lkg (datasheet maximum) must keep the pin past V_IH or V_IL with margin *(derived)*.
+  - **ADC ladder** [AN1775]: one ADC pin, N codes, one divider per revision.
+    - Feed the divider from the ADC's reference rail. The code then depends on the resistor ratio only: the reference error cancels *(derived)*.
+    - Split the full range into N equal windows. Aim each code at the centre of its window [AN1775].
+    - Give each code a range of ADC values wide enough for resistor tolerance and ADC accuracy [AN1775]. Add temperature drift. `scripts/board_id.py` sizes E96 pairs and proves each worst case stays in its window *(derived)*; it exits 1 on an overlap. Take the ADC's total unadjusted error from the MCU datasheet.
+    - The divider's Thevenin resistance must not exceed the source resistance the ADC datasheet allows for the sampling time. Read once at start-up with the longest sampling time.
+    - Keep the footprints on every revision; change only the fitted values.
 
 ## 12. Review checklist
 
@@ -317,6 +328,7 @@ The 20-pin Debug+ETM connector has the same first 10 pins [SEGGER][Keil].
 - [ ] USB: ESD, 90 Ω pair, VBUS sensing within the pin rating, integrated vs external series R, VBUS capacitance.
 - [ ] I2C, SPI, CAN and RS-485 per §9–§10.
 - [ ] Coils suppressed; reverse-polarity protection on the board input.
+- [ ] Hardware revision ID: scheme and code table recorded; no boot or debug pin used; ladder codes pass `board_id.py`.
 
 ## 13. References
 
@@ -335,6 +347,7 @@ The 20-pin Debug+ETM connector has the same first 10 pins [SEGGER][Keil].
 - **[AN4747]** NXP, *EMC Design Tips for Kinetis L Family*.
 - **[NXP-KRST]** NXP Community, Kinetis Systems Engineering FAQ, *Reset pin recommendations for Kinetis devices*.
 - **[AN2519]** Microchip, *AVR Microcontroller Hardware Design Considerations*.
+- **[AN1775]** Freescale (now NXP), B. Bierschenk, *Expanding Digital Input with an A/D Converter*, AN1775 Rev. 1 (2004): resistor ladder on one ADC input, equal voltage steps over the full range, a range of A/D values per state for resistor tolerance and ADC accuracy.
 
 **Interfaces, ESD and components**
 - **[SSZB130]** TI, *System-Level ESD Protection Guide*.
