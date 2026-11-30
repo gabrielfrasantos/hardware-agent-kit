@@ -1,6 +1,6 @@
 # Design: from rules library to workflow and generation
 
-Status: agreed 2026-11-20 (design session, decisions D1–D30 below; D31–D39 since, §8; what is missing, §9; coverage plan, §10). This file is the plan the skills and tools are built
+Status: agreed 2026-11-20 (design session, decisions D1–D30 below; D31–D41 since, §8; what is missing, §9; coverage plan, §10). This file is the plan the skills and tools are built
 against. Change it with a new decision, not silently. Since D38 the plugin is a kit; older sections keep the word "plugin" as written.
 
 ## 1. Goal
@@ -104,6 +104,8 @@ The audit (`docs/research/best-practices-audit.md`) checked the skills against p
 | D37 Assembly package | Before an assembly package is published, every fitted part (pads, not DNP, not excluded from the BOM, not board-only) must be in the BOM and in the CPL, and every BOM line must be a fitted part (`hardware-project/assembly.py`); the release zip is not built otherwise. A part soldered by hand is declared with the symbol field `Assembly` = `hand` (house convention, not a KiCad or JLCPCB standard), so a missing LCSC number is never mistaken for hand assembly. |
 | D38 Distribution | **Supersedes the plugin marketplace (D29, distribution part).** The repository is renamed `hardware-agent-kit` and follows the layout of `embedded-pro/embedded-agent-kit`: `rules/shared.md` is synced into each board repo's AGENTS.md between `hw-shared` markers, `agents/<name>/` holds one vendor-neutral body and one header per vendor (Claude, Copilot), `skills/` are copied into `.claude/skills/` by `scripts/hardware_agent_kit.py sync`, `bundles.json` groups them, and `action.yml` (`verify`) fails a board repo whose shared block was edited. Reason: a plugin enabled in a repository's settings does not install itself and does not load in cloud sessions; plain files work everywhere. One generic `board-reviewer` replaces the per-board copy; the board rubric stays in `docs/design-guide.md`. The reviewer inherits the session's model (`model: inherit`): a datasheet review needs the strongest model the user runs, while the firmware kit's diff reviewer pins `sonnet`. It may run read-only commands (`sha256sum`) to check that the review package is fresh. |
 | D39 Writing style | Agent-facing text (rules, agent, skill descriptions, then skill bodies) follows the kit's *Behaviour* rule: terse, ASD-STE100, sentences ≤ 20 words in procedures and ≤ 25 in descriptions. Skill descriptions ≤ about 40 words. Sourced numbers and citations are kept; a rewrite never drops a source. Skill bodies are rewritten in later PRs, one group at a time. |
+| D40 Silkscreen content | **Amends the silkscreen rule** (`pcb-design-rules` §2.6, references only). The silkscreen also carries the board revision (from `REV`) and one logo. `silk.py` accepts exactly one revision text and one logo graphic besides the references; any other free text stays a finding. Owner's decision (2026-11-30). |
+| D41 Board description format | The board description for firmware is **JSON only** (`pin-data/board.json`). No generated C or C++ header: firmware generates its own from the JSON if it needs one. Owner's decision (2026-11-30). |
 
 Built from the audit's gaps, in a separate PR: JLCPCB package-pair assembly spacing, edge keep-outs, fiducials and orientation in the placement gate; a footprint-vs-LCSC-package check; BOM lifecycle in `jlc_stock.py`.
 
@@ -234,7 +236,7 @@ Rules for every item:
 
 | # | Item | Deliverable | Done when |
 |---|---|---|---|
-| G1 | Board revision tracking | One `REV` (in `scripts/schgen/config.py`) drives the schematic title block, a silk revision text (`silk.py` allows this one text besides the references), the release zip name and the git tag. `export_release.py` takes the version from `REV` and refuses a tag that differs. Template `docs/changes.md`: one row per ECO and per erratum, with the revision it applies to. | a test changes `REV` and every output follows; a mismatched tag fails |
+| G1 | Board revision tracking | One `REV` (in `scripts/schgen/config.py`) drives the schematic title block, a silk revision text and the logo (D40: `silk.py` allows one revision text and one logo besides the references), the release zip name and the git tag. `export_release.py` takes the version from `REV` and refuses a tag that differs. Template `docs/changes.md`: one row per ECO and per erratum, with the revision it applies to. | a test changes `REV` and every output follows; a mismatched tag fails |
 | G2 | Bring-up sequence | `templates/docs/bringup.md` gets the standard order: current-limited power, each rail, clocks, debug connect, each peripheral, radio test mode, firmware test image. Each step names its `HW-*` row with verify `B`. `trace.py` warns on a `B` requirement no bring-up step closes. | the example board's bring-up file passes `trace.py` with no warning |
 | G3 | Environmental and mechanical requirements | `templates/docs/requirements.md` gets rows for temperature range, humidity, coating, enclosure envelope and connector positions. `export_release.py` adds the board STEP model (`kicad-cli pcb export step`). | a scaffold test finds the rows; the release zip has the STEP file |
 
@@ -242,7 +244,7 @@ Rules for every item:
 
 | # | Item | Deliverable | Done when |
 |---|---|---|---|
-| H1 | Board description for firmware | `pins.py export --format json,hpp` writes `pin-data/board.json` and `board.hpp`: each function's pin, signal, peripheral and interrupt line; the rails and their voltages (from the net classes); `REV`. CI fails when the committed export differs from a fresh one. | the example board's export is committed and checked in CI |
+| H1 | Board description for firmware | `pins.py export` writes `pin-data/board.json` (D41: JSON only): each function's pin, signal, peripheral and interrupt line; the rails and their voltages (from the net classes); `REV`. CI fails when the committed export differs from a fresh one. | the example board's export is committed and checked in CI |
 | H2 | Hardware revision detection | `mcu-circuit-design` gets a section: ID straps or an ADC divider ladder, sized so each revision reads one code across tolerance and temperature *(derived)*. `board.json` carries the code of this revision. | the section cites its sources; a test checks the ladder arithmetic |
 | H3 | Firmware side (embedded-agent-kit) | A `REQ-<AREA>-<NNN>` rule in its shared rules. A skill `hw-interface`: write `pin-needs.txt` from the roadmap specs, read `board.json`, report a firmware pin use the board does not have. | `trace.py --firmware` passes on a firmware repo with the new IDs; the skill's check fails on a planted wrong pin |
 
@@ -270,7 +272,7 @@ I1, J1 and J2 need sources that are not in the kit yet: fixture makers' probe ru
 
 | Phase | Decision |
 |---|---|
-| G | Tag scheme for board releases (proposal: `<board>-v<REV>`); whether the silk carries the revision |
-| H | Which header format firmware wants (C++ `constexpr`, C `#define`, or JSON only); whether embedded-agent-kit takes H3 |
+| G | Tag scheme for board releases (proposal: `<board>-v<REV>`). Decided: the silk carries the revision and a logo (D40) |
+| H | Whether embedded-agent-kit takes H3. Decided: JSON only (D41) |
 | I | Fixture type to design for: flying probe, bed of nails, or programming pads only |
 | J | Target markets (for example EU RED, US FCC part 15) and whether the kit holds compliance limits or only the plan |
