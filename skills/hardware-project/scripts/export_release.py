@@ -3,7 +3,7 @@
 Build a release bundle for a board: ONE zip per project containing everything a
 consumer of the GitHub Release needs.
 
-Per board, stages ./release/<board>/ and zips it to ./release/<board>-<version>.zip with:
+Per board, stages ./release/<board>/ and zips it to ./release/<board>-v<REV>.zip with:
 
   - schematic.pdf            full schematic, all sheets
   - pcb_copper_top.pdf       board views (one PDF each)
@@ -26,9 +26,13 @@ bom/ files are not touched).
 Every board lives under hardware/<board>/<board>.* (default board: the only one under hardware/).
 If any export step fails, no zip is written and the script exits non-zero.
 
+The version is v<REV>, with REV from scripts/schgen/config.py (D40, plan G1). Before any export,
+revision.py check must pass: the schematic, the board title block, the silkscreen revision text and any
+<board>-v* tag on HEAD all show REV. --version, when given, must equal v<REV>.
+
 Usage:
-    python3 scripts/export_release.py                       # version = today's date
-    python3 scripts/export_release.py --version v1.2.3
+    python3 scripts/export_release.py                       # version = v<REV>
+    python3 scripts/export_release.py --version vB          # refused unless REV is B
     python3 scripts/export_release.py --kicad-cli "C:/Program Files/KiCad/10.0/bin/kicad-cli.exe"
 """
 
@@ -37,7 +41,6 @@ from __future__ import annotations
 import argparse
 import contextlib
 import csv
-import datetime as _dt
 import io
 import os
 import re
@@ -55,6 +58,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import assembly  # noqa: E402  (BOM/CPL against the board)
 import project  # noqa: E402  (repo root and board, hardware-project skill)
+import revision  # noqa: E402  (one REV everywhere, D40)
 SCRIPT_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = project.root()
 HW_DIR = PROJECT_ROOT / "hardware"
@@ -152,10 +156,6 @@ def run(cli: str, args: list[str], label: str) -> bool:
         return False
     print("    [OK]")
     return True
-
-
-def _stamp() -> str:
-    return _dt.date.today().isoformat()
 
 
 def run_export_bom(sch: Path, work: Path, cli: str = "kicad-cli") -> bool:
@@ -313,6 +313,20 @@ def zip_bundle(version: str) -> Path:
 # Main
 # ---------------------------------------------------------------------------
 
+def release_version(root, board, requested=None):
+    """v<REV>, after revision.py check passes; exits with the reasons otherwise."""
+    rev = revision.config_rev(root)
+    if not rev:
+        sys.exit("scripts/schgen/config.py has no REV: the release version comes from it")
+    want = f"v{rev}"
+    if requested and requested != want:
+        sys.exit(f"--version {requested} does not match REV {rev}: expected {want}")
+    errors = revision.check(root, board)
+    if errors:
+        sys.exit("Release NOT built; revision mismatch:\n  " + "\n  ".join(errors))
+    return want
+
+
 def _resolve_project(name: str | None, pcb: str | None) -> None:
     global PROJECT_NAME, SCH_FILE, PCB_FILE, STAGE_DIR, GERBER_DIR
     if pcb:
@@ -335,11 +349,11 @@ def main() -> None:
     ap.add_argument("--kicad-cli", help="Path to kicad-cli")
     ap.add_argument("--name", help=f"Board basename under hardware/<name>/ (default: {DEFAULT_BOARD})")
     ap.add_argument("--pcb", help="Explicit path to a .kicad_pcb (overrides --name)")
-    ap.add_argument("--version", help="Version label for the zip name (default: today's date)")
+    ap.add_argument("--version", help="Version label; must be v<REV> (default: v<REV>)")
     args = ap.parse_args()
 
     _resolve_project(args.name, args.pcb)
-    version = args.version or _stamp()
+    version = release_version(PROJECT_ROOT, PROJECT_NAME, args.version)
 
     for f in (SCH_FILE, PCB_FILE):
         if not f.exists():

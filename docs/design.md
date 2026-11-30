@@ -240,6 +240,8 @@ Rules for every item:
 | G2 | Bring-up sequence | `templates/docs/bringup.md` gets the standard order: current-limited power, each rail, clocks, debug connect, each peripheral, radio test mode, firmware test image. Each step names its `HW-*` row with verify `B`. `trace.py` warns on a `B` requirement no bring-up step closes. | the example board's bring-up file passes `trace.py` with no warning |
 | G3 | Environmental and mechanical requirements | `templates/docs/requirements.md` gets rows for temperature range, humidity, coating, enclosure envelope and connector positions. `export_release.py` adds the board STEP model (`kicad-cli pcb export step`). | a scaffold test finds the rows; the release zip has the STEP file |
 
+Status G1 (2026-11-30): built. `revision.py` (check, apply, tag), `silk.py` revision and logo gates, `export_release.py` version from `REV`, `templates/docs/changes.md`; the example board carries `Rev ${REVISION}`.
+
 ### Phase H: hardware–firmware interface (needs G1)
 
 | # | Item | Deliverable | Done when |

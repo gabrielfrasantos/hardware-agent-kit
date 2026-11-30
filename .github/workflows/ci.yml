@@ -116,5 +116,6 @@ jobs:
           $PY $HW/pcb-placement/scripts/place.py gate $B --enforce --baseline hardware/stepper-ble/placement-baseline.json
           $PY $HW/pcb-placement/scripts/pins.py check $B --mcu U401 --needs pin-data/pin-needs.txt
           $PY $HW/schematic-capture/scripts/library_check.py $B
+          $PY $HW/hardware-project/scripts/revision.py check
           $PY $HW/hardware-project/scripts/trace.py
           $PY $HW/design-review/scripts/review.py hardware/stepper-ble --allow-unrouted --voltage VM=30 --voltage VIN_RAW=30 --out review

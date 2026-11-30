@@ -21,6 +21,7 @@ python3 $HW/pcb-placement/scripts/place.py gate $B
 python3 $HW/pcb-placement/scripts/pins.py check $B --mcu <U?> --needs pin-data/pin-needs.txt
 python3 $HW/pcb-design-rules/scripts/pcb_rules.py check $B --report pcb-quality.md
 python3 $HW/pcb-copper/scripts/netclasses.py check $B
+python3 $HW/hardware-project/scripts/revision.py check
 python3 $HW/hardware-project/scripts/trace.py           # add --firmware <firmware checkout>
 python3 $HW/hardware-project/scripts/export_bom.py && python3 $HW/hardware-project/scripts/jlc_stock.py bom/bom.csv --boards 5
 python3 $HW/hardware-project/scripts/export_review.py   # add --voltage NET=V, --allow-unrouted before routing

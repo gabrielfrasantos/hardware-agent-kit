@@ -7,6 +7,9 @@
 		(legacy_teardrops no)
 	)
 	(paper "A4")
+	(title_block
+		(rev "A")
+	)
 	(layers
 		(0 "F.Cu" signal)
 		(4 "In1.Cu" signal)
@@ -30441,4 +30444,15 @@
 		)
 	)
 	(embedded_fonts no)
+	(gr_text "Rev ${REVISION}"
+		(at 104.000 134.000 0)
+		(layer "F.SilkS")
+		(uuid "3fd3887a-c1a2-5c1f-9681-b74b299376e2")
+		(effects
+			(font
+				(size 1.0 1.0)
+				(thickness 0.15)
+			)
+		)
+	)
 )

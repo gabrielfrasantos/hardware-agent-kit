@@ -72,6 +72,8 @@ The sync writes `AGENTS.md`, `CLAUDE.md`, the skills and the reviewer. The scaff
   - **Warnings:** a requirement citing a superseded decision; decisions no requirement cites; a table row whose ID isn't `HW-<AREA>-<NNN>` (not checked).
 
   On a real robot-controller board it passes (33 requirements, 61 decisions). 7 requirements still cite a superseded decision.
+- **Revision** (D40): `REV` in `scripts/schgen/config.py` is the board revision. `schgen` writes it into the schematic title blocks. `revision.py apply` writes it into the board's title block and adds the silkscreen text `Rev ${REVISION}`. `revision.py check` fails when a sheet, the board, the silkscreen or a `<board>-v*` tag on HEAD shows another revision. The release tag is `<board>-v<REV>` (`revision.py tag`).
+- **Changes and errata** (`docs/changes.md`): one row per revision, per change between revisions (ECO) and per erratum of a built revision. Change `REV` before the first change to a released revision.
 - **`PROJECT_CONTEXT.md`**: the short state of the project, to paste into a new conversation. Update it at every gate.
 
 ## 4. Review
@@ -93,8 +95,9 @@ Write the board-specific part of the rubric in the design guide: its risks, oper
 | `jlc_stock.py bom/bom.csv --boards 5` | stock, Basic/Extended, price per line; fails on short stock, an MPN that doesn't match the LCSC number, a footprint that doesn't fit JLCPCB's package for the part (chip size, family, pin count; the D19 check), or a BOM `lifecycle` of NRND/EOL/obsolete/LTB. Checks the stock of `alt_lcsc` second sources and lists extended parts with none. JLCPCB's endpoint has no lifecycle field: record it in the BOM from the manufacturer or distributor | network |
 | `fetch_datasheet.py <LCSC…>` or `--bom` | datasheets into `datasheets/` (gitignored) | network |
 | `export_jlcpcb.py [--stock-check]` | `manufacturing/<board>/`: Gerber zip, JLC BOM and CPL; exits 1 when `assembly.py` finds an error | kicad-cli |
-| `export_release.py [--version v1.0]` | `release/<board>-<version>.zip`: schematic PDF, board-view PDFs, Gerbers and drill, JLC BOM and CPL, for a GitHub Release. No zip when a step fails or `assembly.py` finds an error | kicad-cli |
+| `export_release.py` | `release/<board>-v<REV>.zip`: schematic PDF, board-view PDFs, Gerbers and drill, JLC BOM and CPL, for a GitHub Release tagged `<board>-v<REV>`. No zip when `revision.py check` fails, `--version` is not `v<REV>`, a step fails or `assembly.py` finds an error | kicad-cli |
 | `assembly.py <board.kicad_pcb> <bom.csv> <cpl.csv>` | checks an assembly package against the board: every fitted part (pads, not DNP, not excluded from the BOM, not board-only) in the BOM and the CPL, every BOM line a fitted part, columns, LCSC numbers, positions and layers. A part soldered by hand takes the symbol field `Assembly` = `hand` (house convention, D37) and may be absent. Each unresolved reference is named | – |
+| `revision.py check` / `apply` / `tag` | checks that the schematic, the board title block, the silkscreen revision text and the tag on HEAD all show `REV`; `apply` writes the board's title block and adds the silkscreen text (§3) | – |
 | `visual_diff.py --old-root ../base --new-root .` | `diff/`: rendered before/after/overlay of the schematic and layers, for a PR | kicad-cli, PyMuPDF |
 
 These scripts replace per-repo copies. They find the repo root and the board through `project.py`, so they run from `.claude/skills/` unchanged. A board repo with its own copies deletes them and calls these.
@@ -111,7 +114,7 @@ These scripts replace per-repo copies. They find the repo root and the board thr
   - `export_jlcpcb.py`;
   - rotations checked in the fab's viewer;
   - the fab's DFM report reviewed;
-  - `export_release.py` for the tag.
+  - `revision.py check`; `export_release.py`; tag the commit `<board>-v<REV>`; a `docs/changes.md` row for the revision.
 
 ## 7. References
 

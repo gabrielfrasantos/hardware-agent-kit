@@ -54,6 +54,8 @@ release-please makes the changelog and the version from these titles. It ignores
 ## Parts & pins *(shared)*
 
 - Each BOM line has an LCSC number and an MPN (`library_check.py`). Check stock before each gate (`jlc_stock.py`).
+- `REV` in `scripts/schgen/config.py` is the board revision. Tag each release `<board>-v<REV>`.
+  Record each change and erratum in `docs/changes.md`.
 - The firmware's pin needs are in `pin-data/pin-needs.txt`.
   `pins.py assign` writes `pin-data/pinmap.txt` after placement. A decision freezes it.
 

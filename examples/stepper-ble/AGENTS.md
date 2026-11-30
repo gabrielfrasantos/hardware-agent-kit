@@ -1,6 +1,6 @@
 # stepper-ble — Agent Rules
 
-<!-- hw-shared:begin 0.1.0 sha256:1ca7bc5ab7b1e3b1 -->
+<!-- hw-shared:begin 0.1.0 sha256:a26a1082f1d7bb12 -->
 Canonical rules for Claude, Copilot and sub-agents on a KiCad board repository. Sections marked *(shared)* come from
 gabrielfrasantos/hardware-agent-kit: edit them there, not here. *(repo)* sections belong to this repository.
 *Exceptions* overrides a shared rule.
@@ -57,6 +57,8 @@ release-please makes the changelog and the version from these titles. It ignores
 ## Parts & pins *(shared)*
 
 - Each BOM line has an LCSC number and an MPN (`library_check.py`). Check stock before each gate (`jlc_stock.py`).
+- `REV` in `scripts/schgen/config.py` is the board revision. Tag each release `<board>-v<REV>`.
+  Record each change and erratum in `docs/changes.md`.
 - The firmware's pin needs are in `pin-data/pin-needs.txt`.
   `pins.py assign` writes `pin-data/pinmap.txt` after placement. A decision freezes it.
 
@@ -136,6 +138,7 @@ python3 $HW/pcb-design-rules/scripts/silk.py check $B
 python3 $HW/pcb-placement/scripts/place.py gate $B --enforce --baseline hardware/stepper-ble/placement-baseline.json
 python3 $HW/pcb-placement/scripts/pins.py check $B --mcu U401 --needs pin-data/pin-needs.txt
 python3 $HW/schematic-capture/scripts/library_check.py $B
+python3 $HW/hardware-project/scripts/revision.py check
 python3 $HW/hardware-project/scripts/trace.py
 python3 $HW/design-review/scripts/review.py hardware/stepper-ble --allow-unrouted --voltage VM=30 --voltage VIN_RAW=30 --out review
 ```

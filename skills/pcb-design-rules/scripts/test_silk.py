@@ -50,7 +50,25 @@ BOARD = """(kicad_pcb
 \t\t(pad "2" smd rect (at 0.5 0 90) (size 0.6 0.6) (layers "F.Cu"))
 \t)
 \t(gr_rect (start 0 0) (end 30 20) (layer "Edge.Cuts"))
+\t(gr_text "Rev ${REVISION}"
+\t\t(at 24 17 0)
+\t\t(layer "F.SilkS")
+\t\t(effects (font (size 1 1) (thickness 0.15)))
+\t)
 )
+"""
+TITLE = '\t(title_block\n\t\t(rev "B")\n\t)\n'
+LOGO = """\t(footprint "Logo"
+\t\t(layer "F.Cu")
+\t\t(at 5 16 0)
+\t\t(property "Reference" "G1"
+\t\t\t(at 0 0 0)
+\t\t\t(layer "F.SilkS")
+\t\t\t(hide yes)
+\t\t\t(effects (font (size 1 1) (thickness 0.15)))
+\t\t)
+\t\t(fp_poly (pts (xy -1 -1) (xy 1 -1) (xy 0 1)) (stroke (width 0.1) (type solid)) (fill yes) (layer "F.SilkS"))
+\t)
 """
 
 
@@ -66,6 +84,28 @@ class Silk(unittest.TestCase):
             o = S.text_box(0, 0, s, size, thick, ang)
             slack = (k[0] - o[0], k[1] - o[1], o[2] - k[2], o[3] - k[3])
             self.assertTrue(all(0 <= d <= 0.03 for d in slack), (s, ang, slack))
+
+    def test_revision_text_and_logo(self):
+        def gates(board, **kw):
+            rows = S.check(board, 1.0, 0.15, 0.15, **kw)
+            logo = rows.pop("_logo")
+            return {k for k, v in rows.items() if v and k.startswith(("revision", "other_board", "logo"))}, logo
+        self.assertEqual(gates(BOARD), (set(), []))
+        no_rev = BOARD.replace("Rev ${REVISION}", "hello")
+        self.assertEqual(gates(no_rev)[0], {"revision_missing", "other_board_text"})
+        literal = BOARD.replace("\t(layers", TITLE + "\t(layers", 1).replace("Rev ${REVISION}", "REV B")
+        self.assertEqual(gates(literal)[0], set(), "the title block's revision, written out, counts")
+        self.assertEqual(gates(literal.replace("REV B", "REV C"))[0], {"revision_missing", "other_board_text"})
+        twice = BOARD.replace("\t(gr_rect", "\t(gr_text \"v${REVISION}\" (at 4 4 0) (layer \"F.SilkS\")"
+                                           " (effects (font (size 1 1) (thickness 0.15))))\n\t(gr_rect")
+        self.assertEqual(gates(twice)[0], {"other_board_text"}, "one revision text only")
+        outside = BOARD.replace("(at 24 17 0)", "(at 29.5 19.8 0)")
+        self.assertEqual(gates(outside)[0], {"revision_placement"})
+        self.assertEqual(gates(BOARD, require_logo=True)[0], {"logo_missing"})
+        with_logo = BOARD.replace("\t(gr_rect", LOGO + "\t(gr_rect")
+        self.assertEqual(gates(with_logo, require_logo=True), (set(), ["G1"]), "a logo's hidden reference is fine")
+        self.assertEqual(gates(with_logo.replace("\t(gr_rect", LOGO.replace("G1", "G2") + "\t(gr_rect"))[0],
+                         {"logos_extra"})
 
     def test_check_finds_the_problems(self):
         rows = S.check(BOARD, 1.0, 0.15, 0.15)

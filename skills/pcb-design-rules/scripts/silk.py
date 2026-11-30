@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""silk.py: silkscreen that carries the references and nothing else, placed where they can be read (KiCad 10+).
+"""silk.py: silkscreen that carries the references, one revision text and one logo, placed where they can be read (KiCad 10+).
 
     silk.py apply <board.kicad_pcb> [--fab jlcpcb[,seeed]] [--keep-layers NAME,...]
     silk.py check <board.kicad_pcb> [--fab ...] [--report r.md] [--json r.json]
@@ -11,7 +11,10 @@ apply   on every footprint: the Value, every free text (the fab layer's ${REFERE
         placed, preferably not over another part's courtyard. Parts are placed largest first. Optional layers no
         item uses (User.*, Eco*, Dwgs, Cmts) are removed from the board's layer list.
 check   gates: visible silkscreen text other than references, references hidden, overlapping a pad, a silkscreen
-        line or another reference, outside the board, or below the fab's text height and stroke.
+        line or another reference, outside the board, or below the fab's text height and stroke. Board-level
+        silkscreen text: exactly one revision text (`${REVISION}`, or the board title block's revision), inside the
+        board, clear of pads (D40); any other board text is a finding. Logos: footprints with silkscreen graphics and no
+        pads; more than one is a finding, none is reported as a note (--require-logo makes it a gate).
         Exit 1 when a gate fails.
 """
 import argparse
@@ -242,7 +245,7 @@ def parse(text):
         body = union(court) if court else (union(pads) if pads else (fx - 0.5, fy - 0.5, fx + 0.5, fy + 0.5))
         fps.append(dict(ref=ref, x=fx, y=fy, rot=rot, side=side, pads=pads, lines=lines, body=body,
                         ref_at=ref_at, ref_size=ref_size, ref_thick=ref_thick, ref_hidden=ref_hidden,
-                        ref_layer=ref_layer, silk_texts=silk_texts))
+                        ref_layer=ref_layer, silk_texts=silk_texts, logo=not pads and bool(lines)))
     edge = []
     for g in root:
         if isinstance(g, list) and g and str(g[0]).startswith("gr_") and (PR.child(g, "layer") or [None, ""])[1] == "Edge.Cuts":
@@ -400,13 +403,69 @@ def apply(text, size, thick, to_pad, keep_layers=()):
     return text, pos, failed, removed
 
 
-def check(text, size, thick, to_pad):
+def title_rev(text):
+    """The board title block's revision, or None."""
+    tb = PR.child(PR.parse_sexpr(text), "title_block")
+    rev = PR.child(tb, "rev") if tb else None
+    return rev[1] if rev and len(rev) > 1 and rev[1] else None
+
+
+def board_texts(text):
+    """Visible board-level silkscreen texts: [(text, x, y, angle, size, thickness, layer)]."""
+    out = []
+    for g in PR.children(PR.parse_sexpr(text), "gr_text"):
+        layer = (PR.child(g, "layer") or [None, ""])[1]
+        eff = PR.child(g, "effects")
+        if layer not in SILK or (eff and PR.child(eff, "hide")):
+            continue
+        at = _f(g, "at", 3) or [0.0, 0.0]
+        font = PR.child(eff, "font") if eff else None
+        sz, th = (_f(font, "size") if font else None), (_f(font, "thickness", 1) if font else None)
+        out.append((g[1], at[0], at[1], at[2] if len(at) > 2 else 0.0, sz[1] if sz else 1.0, th[0] if th else 0.15,
+                    layer))
+    return out
+
+
+def is_revision(s, rev):
+    return "${REVISION}" in s or bool(rev and re.search(rf"(?<![\w]){re.escape(rev)}(?![\w])", s))
+
+
+def check(text, size, thick, to_pad, require_logo=False):
     fps, board = parse(text)
     rows = {k: [] for k in ("other_silk_text", "refs_hidden", "refs_small", "refs_on_pads", "refs_on_lines",
-                            "refs_overlapping", "refs_outside")}
+                            "refs_overlapping", "refs_outside", "revision_missing", "revision_placement",
+                            "other_board_text", "logos_extra")}
+    if require_logo:
+        rows["logo_missing"] = []
+    rev = title_rev(text)
+    revs, others, rev_boxes = [], [], []
+    for s, x, y, ang, sz, th, layer in board_texts(text):
+        (revs if is_revision(s, rev) and not revs else others).append((s, x, y, ang, sz, th, layer))
+    rows["other_board_text"] = [f"'{s}'" for s, *_ in others]
+    if not revs:
+        rows["revision_missing"].append(f"no silkscreen text with ${{REVISION}} or the title block's revision "
+                                        f"({rev or 'none set'})")
+    for s, x, y, ang, sz, th, layer in revs:
+        tb = text_box(x, y, s.replace("${REVISION}", rev or "A"), sz, th, ang)
+        side = layer[0]
+        if board and not (board[0] <= tb[0] and tb[2] <= board[2] and board[1] <= tb[1] and tb[3] <= board[3]):
+            rows["revision_placement"].append(f"'{s}' outside the board")
+        if any(f["side"] == side and hits(tb, grow(p, to_pad - 0.02)) for f in fps for p in f["pads"]):
+            rows["revision_placement"].append(f"'{s}' on a pad")
+        if sz < size - 1e-6 or th < thick - 1e-6:
+            rows["revision_placement"].append(f"'{s}' {sz} / {th} mm, below the fab minimum")
+        if any(f["side"] == side and gap(tb, b) < SILK_CLEAR for f in fps for b in f["lines"]):
+            rows["revision_placement"].append(f"'{s}' on a silkscreen line")
+        rev_boxes.append((side, s, tb))
+    logos = [f for f in fps if f["logo"]]
+    if len(logos) > 1:
+        rows["logos_extra"] = [f["ref"] or "(no reference)" for f in logos]
+    if require_logo and not logos:
+        rows["logo_missing"].append("no logo footprint (silkscreen graphics, no pads)")
+    rows["_logo"] = [f["ref"] or "(no reference)" for f in logos]
     boxes = []
     for f in fps:
-        if not f["ref"] or f["ref"].startswith("#"):
+        if not f["ref"] or f["ref"].startswith("#") or f["logo"]:
             continue
         for s in f["silk_texts"]:
             rows["other_silk_text"].append(f"{f['ref']}: '{s}'")
@@ -426,6 +485,10 @@ def check(text, size, thick, to_pad):
             rows["refs_on_pads"].append(f["ref"])
         if any(f2["side"] == f["side"] and gap(g, b) < SILK_CLEAR for f2 in fps for b in f2["lines"] for g in gb):
             rows["refs_on_lines"].append(f["ref"])
+    for side, s, tb in rev_boxes:
+        near = [f["ref"] for f, _, gb in boxes if f["side"] == side and min(gap(tb, g) for g in gb) < SILK_CLEAR]
+        if near:
+            rows["revision_placement"].append(f"'{s}' overlaps " + ", ".join(near))
     for i, (f, _, ga) in enumerate(boxes):
         for g, _, gb in boxes[i + 1:]:
             if f["side"] == g["side"] and min(gap(a, b) for a in ga for b in gb) < SILK_CLEAR:
@@ -452,6 +515,7 @@ def main(argv=None):
         else:
             p.add_argument("--report")
             p.add_argument("--json")
+            p.add_argument("--require-logo", action="store_true", help="no logo footprint is a gate, not a note")
     a = ap.parse_args(argv)
     dru = os.path.splitext(a.board)[0] + ".kicad_dru"
     fabs = a.fab.split(",") if a.fab else (PR.managed_fabs(dru) or ["jlcpcb"])
@@ -469,15 +533,17 @@ def main(argv=None):
         if failed:
             print("  no clear spot (left where they were, move by hand): " + ", ".join(failed))
         return 0
-    rows = check(text, size, thick, to_pad)
+    rows = check(text, size, thick, to_pad, a.require_logo)
+    logos = rows.pop("_logo")
     lines = [f"# Silkscreen check: {os.path.basename(a.board)}", "",
-             f"References only, at least {size} mm high and {thick} mm stroke, {to_pad} mm from pads "
-             f"({'+'.join(fabs)}).", "", "| Gate | Count |", "|---|---|"]
+             f"References, one revision text and one logo, at least {size} mm high and {thick} mm stroke, "
+             f"{to_pad} mm from pads ({'+'.join(fabs)}).", "", "| Gate | Count |", "|---|---|"]
     lines += [f"| {k} | {len(v)} |" for k, v in rows.items()]
     for k, v in rows.items():
         if v:
             lines += ["", f"**{k}**: " + ", ".join(v[:30]) + (" ..." if len(v) > 30 else "")]
     fail = any(rows.values())
+    lines += ["", "Logo: " + (", ".join(logos) if logos else "none (note: D40 asks for one; --require-logo gates it)")]
     lines += ["", f"**{'FAIL' if fail else 'PASS'}**"]
     report = "\n".join(lines) + "\n"
     print(report)
