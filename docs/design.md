@@ -242,6 +242,8 @@ Rules for every item:
 
 Status G1 (2026-11-30): built. `revision.py` (check, apply, tag), `silk.py` revision and logo gates, `export_release.py` version from `REV`, `templates/docs/changes.md`; the example board carries `Rev ${REVISION}`.
 
+Status G2 (2026-11-30): built. `templates/docs/bringup.md` has the standard order (B1–B10); `trace.py` cross-checks it against the `B` requirements. The example's 8 steps close all its `B` requirements.
+
 ### Phase H: hardware–firmware interface (needs G1)
 
 | # | Item | Deliverable | Done when |
