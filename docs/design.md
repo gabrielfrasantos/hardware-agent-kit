@@ -1,6 +1,6 @@
 # Design: from rules library to workflow and generation
 
-Status: agreed 2026-11-20 (design session, decisions D1–D30 below; D31–D39 since, §8; what is missing, §9). This file is the plan the skills and tools are built
+Status: agreed 2026-11-20 (design session, decisions D1–D30 below; D31–D39 since, §8; what is missing, §9; coverage plan, §10). This file is the plan the skills and tools are built
 against. Change it with a new decision, not silently. Since D38 the plugin is a kit; older sections keep the word "plugin" as written.
 
 ## 1. Goal
@@ -219,3 +219,58 @@ scaffold to placed board, every gate run on it in CI with KiCad 10 (kicad-bot in
 tool defects: `netclasses.py` had no headless way to read the schematic's net-class directives (now `assign`), a
 class at exactly 3 A was not flagged as a pour (rounding), and `jlc_stock.py` reported Diodes Inc's SOT25 as a
 mismatch for SOT-23-5. It also found a KiCad library footprint below JLCPCB's annular ring (the example's D-006).
+
+## 10. Coverage plan: from board to product (2026-11-30, draft for owner approval)
+
+The audit after D38 (#39) found what an embedded product needs and the kit does not cover yet. This section plans it.
+Rules for every item:
+
+- One item, one pull request. Each new rule cites a primary source, or is marked *derived*, *rule of thumb* or *house style*.
+- A script change has a test on a synthetic KiCad 10 file. A template change has a `scaffold.py` test.
+- A new skill goes into a bundle in `bundles.json` and into the README table.
+- The owner approves the decisions in *Decisions the owner owns* before the phase that needs them starts.
+
+### Phase G: project records (no new sources needed)
+
+| # | Item | Deliverable | Done when |
+|---|---|---|---|
+| G1 | Board revision tracking | One `REV` (in `scripts/schgen/config.py`) drives the schematic title block, a silk revision text (`silk.py` allows this one text besides the references), the release zip name and the git tag. `export_release.py` takes the version from `REV` and refuses a tag that differs. Template `docs/changes.md`: one row per ECO and per erratum, with the revision it applies to. | a test changes `REV` and every output follows; a mismatched tag fails |
+| G2 | Bring-up sequence | `templates/docs/bringup.md` gets the standard order: current-limited power, each rail, clocks, debug connect, each peripheral, radio test mode, firmware test image. Each step names its `HW-*` row with verify `B`. `trace.py` warns on a `B` requirement no bring-up step closes. | the example board's bring-up file passes `trace.py` with no warning |
+| G3 | Environmental and mechanical requirements | `templates/docs/requirements.md` gets rows for temperature range, humidity, coating, enclosure envelope and connector positions. `export_release.py` adds the board STEP model (`kicad-cli pcb export step`). | a scaffold test finds the rows; the release zip has the STEP file |
+
+### Phase H: hardware–firmware interface (needs G1)
+
+| # | Item | Deliverable | Done when |
+|---|---|---|---|
+| H1 | Board description for firmware | `pins.py export --format json,hpp` writes `pin-data/board.json` and `board.hpp`: each function's pin, signal, peripheral and interrupt line; the rails and their voltages (from the net classes); `REV`. CI fails when the committed export differs from a fresh one. | the example board's export is committed and checked in CI |
+| H2 | Hardware revision detection | `mcu-circuit-design` gets a section: ID straps or an ADC divider ladder, sized so each revision reads one code across tolerance and temperature *(derived)*. `board.json` carries the code of this revision. | the section cites its sources; a test checks the ladder arithmetic |
+| H3 | Firmware side (embedded-agent-kit) | A `REQ-<AREA>-<NNN>` rule in its shared rules. A skill `hw-interface`: write `pin-needs.txt` from the roadmap specs, read `board.json`, report a firmware pin use the board does not have. | `trace.py --firmware` passes on a firmware repo with the new IDs; the skill's check fails on a planted wrong pin |
+
+### Phase I: production (needs H1)
+
+| # | Item | Deliverable | Done when |
+|---|---|---|---|
+| I1 | Test points and fixture access | New skill `production-test`. `checks.py test_points` grows from supply nets to each net that the production test plan lists: probe pad size, pitch and side for the chosen fixture type, from the fab's or fixture maker's published rules. | the check finds a planted missing test point and a too-small pad |
+| I2 | Programming and calibration | The skill's programming section: debug access (pads or a Tag-Connect footprint), how serial number and calibration constants reach the device and where they are stored. Template `docs/production-test.md`: end-of-line steps, limits, fixture, firmware image. | the template scaffolds; the example board's file names its programming access |
+
+### Phase J: compliance and budgets
+
+| # | Item | Deliverable | Done when |
+|---|---|---|---|
+| J1 | EMC, safety and certification plan | Template `docs/compliance.md`: target markets, standards (emissions, immunity, radio, safety), test levels, pre-scan plan, labels. The reviewer gets an area for it. Each standard is cited by number and edition. | the reviewer reports a missing compliance plan as a finding |
+| J2 | Power and thermal budget | Template `docs/power-budget.md`: per rail, the loads, the margin and the dissipation at the maximum ambient. A script sums the table and fails on a rail above its regulator's rating. The firmware's average-current budget links to it. | the script fails a planted overload; the example board's budget passes |
+
+### Order and size
+
+G1 → G2 → G3 → H1 → H2 → H3 → I1 → I2 → J1 → J2. About ten pull requests. Phase G needs no external sources.
+H3 changes embedded-agent-kit: it is a pull request in that repository.
+I1, J1 and J2 need sources that are not in the kit yet: fixture makers' probe rules, the standards' editions, regulator thermal data.
+
+### Decisions the owner owns before each phase
+
+| Phase | Decision |
+|---|---|
+| G | Tag scheme for board releases (proposal: `<board>-v<REV>`); whether the silk carries the revision |
+| H | Which header format firmware wants (C++ `constexpr`, C `#define`, or JSON only); whether embedded-agent-kit takes H3 |
+| I | Fixture type to design for: flying probe, bed of nails, or programming pads only |
+| J | Target markets (for example EU RED, US FCC part 15) and whether the kit holds compliance limits or only the plan |
