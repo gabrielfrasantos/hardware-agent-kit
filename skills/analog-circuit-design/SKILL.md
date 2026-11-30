@@ -83,7 +83,7 @@ Each rule cites a source in §11 by its key in [brackets]. If a part's datasheet
 - **Charge-bucket capacitor** at the SAR input: C_FLT ≥ 20 × the ADC sampling capacitance, C0G/NP0 [SBAS788A].
 - **R_FLT.** A larger value is more stable but adds distortion. Verify stability (> 40°) and settling [SBAS788A].
 - **Settling to ½ LSB:** A(t) ≥ 1 − 1/2^(N+1) [SBAA173A]. For a single pole, t ≥ (N+1)·ln2·τ: 12 bit ≈ 9.0 τ, 16 bit ≈ 11.8 τ, 18 bit ≈ 13.2 τ *(derived)*. The settling time must fit in the acquisition time.
-- **Driver noise** must be below 20 % of the ADC's input-referred noise [SBAS788A].
+- **Driver noise** should be below 20 % of the ADC's input-referred noise [SBAS788A].
 - **Active filters.**
   - MFB is less sensitive to component variation. It behaves better at high frequency.
   - Unity-gain Sallen-Key has no gain sensitivity. The op amp's output impedance limits its stopband; an output RC helps.

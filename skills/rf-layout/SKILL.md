@@ -141,7 +141,7 @@ Companions: `mcu-circuit-design` (crystal maths, decoupling), `high-speed-digita
 - **Copying a reference antenna:**
   - Make an exact copy, with the same thickness and εr. Thicker board → shorten it; thinner → lengthen it [SWRA117].
   - Some vendors publish variants per thickness, e.g. 1.6 mm and 0.8 mm, tolerant to εr 4.3–4.8 [AN1088].
-  - Do not "cut-and-paste" without retuning [NWP-017]. Matching values depend on layout, thickness and material [JOH-2450AT18].
+  - [NWP-017] does not recommend "cut-and-paste" without retuning. Matching values depend on layout, thickness and material [JOH-2450AT18].
   - Remove trimmed copper fully [NWP-017].
 - **Clearance examples:**
 
@@ -296,8 +296,8 @@ Companions: `mcu-circuit-design` (crystal maths, decoupling), `high-speed-digita
 - [ ] Stack-up copies the reference thickness and top-to-L2 distance; 50 Ω GCPW verified with the fab's calculator.
 - [ ] RF path copied geometrically: pad and part sizes, trace from the pin, ground vias per shunt part, direction marks.
 - [ ] RF line: outer layer, no vias, stubs or test points, smooth bends, 1–1.3 mm via fence, nothing underneath.
-- [ ] Antenna: corner or edge per the maker; keep-out on all layers; ground size per the maker.
-- [ ] Antenna feed: DNP pi/T; enclosure clearances met.
+- [ ] Antenna: corner or edge per the maker; keep-out on all layers; ground size per the maker; enclosure clearances met.
+- [ ] Antenna feed: DNP pi/T.
 - [ ] DC-DC per the vendor layout, away from RF and antenna; decoupling per the vendor topology with unshared vias.
 - [ ] Crystal ppm budget calculated (with pulling); sleep clock and SCA consistent; trim plan; clock harmonics checked against used channels.
 - [ ] Conducted test port; DTM/test firmware plan; pre-compliance harmonic scan (2nd/3rd in restricted bands).

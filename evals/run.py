@@ -4,10 +4,12 @@
     python3 evals/run.py <board-repo>/evals                       every case, both configurations, the case's runs
     python3 evals/run.py <board-repo>/evals --case placement --runs 1 --config with-kit
     python3 evals/run.py <board-repo>/evals --dry-run             print the commands, run nothing
-    python3 evals/run.py <board-repo>/evals --rescore <board-repo>/evals/work/<stamp>
+    python3 evals/run.py <board-repo>/evals --rescore <work>/<stamp>
 
 The cases live in the board repo (`evals/cases/*.json`); this repo holds only the harness. For each case, the fixture
-is built from the board repo's git history (make_fixture.py) into <board-repo>/evals/work/<stamp>/<case>/fixture/.
+is built from the board repo's git history (make_fixture.py) into <work>/<stamp>/<case>/fixture/. <work> is --work, by
+default <tmp>/hardware-agent-kit-evals/<board-repo name>: outside the board repo, so Claude loads none of its
+CLAUDE.md or AGENTS.md in either configuration.
 Each run then gets a fresh copy of the fixture's KiCad files (the manifest and baseline stay hidden) in
 .../<case>/<config>-<n>/, and Claude runs there with:
   - `--setting-sources project`, so the user's settings and installed plugins do not load, and `--strict-mcp-config`,
@@ -16,7 +18,7 @@ Each run then gets a fresh copy of the fixture's KiCad files (the manifest and b
   - `--permission-mode bypassPermissions` (the copy is disposable), `--max-budget-usd` from the case.
 The transcript (stream-json) is kept beside the board; the skills Claude loaded, its cost and turns are read from it.
 Scores come from the files only (placement_metrics.py, pcb-placement skill), against the fixture's baseline (the owner's placement). The summary is
-written to <board-repo>/evals/results/<stamp>-<case>.json. `evals/work/` should be gitignored in the board repo.
+written to <board-repo>/evals/results/<stamp>-<case>.json.
 
 Run it by hand before a release tag, not in CI: a placement case costs real money and up to an hour per run.
 """
@@ -29,6 +31,7 @@ import shutil
 import statistics
 import subprocess
 import sys
+import tempfile
 
 import _paths  # noqa: F401  (pcb-placement scripts on the path)
 import boardgeo as G
@@ -72,7 +75,8 @@ def prepare(case, workdir, config="without-kit"):
     workdir.mkdir(parents=True, exist_ok=False)
     if config == "with-kit":
         bundles = ",".join(json.loads((KIT.parent.parent / "bundles.json").read_text(encoding="utf-8")))
-        subprocess.run([sys.executable, str(KIT), "sync", str(workdir), "--bundles", bundles], check=True)
+        subprocess.run([sys.executable, str(KIT), "sync", str(workdir), "--bundles", bundles,
+                        "--name", case["_manifest"]["name"]], check=True)
     for f in case["_fixture"].iterdir():
         if f.suffix in KICAD_SUFFIXES:
             shutil.copy(f, workdir / f.name)
@@ -145,7 +149,9 @@ def main(argv=None):
     ap.add_argument("--claude", default="claude", help="Claude Code executable")
     ap.add_argument("--model")
     ap.add_argument("--dry-run", action="store_true")
-    ap.add_argument("--rescore", type=pathlib.Path, help="a <board-repo>/evals/work/<stamp> directory to score again")
+    ap.add_argument("--rescore", type=pathlib.Path, help="a <work>/<stamp> directory to score again")
+    ap.add_argument("--work", type=pathlib.Path, help="work root, outside the board repo "
+                    "(default: <tmp>/hardware-agent-kit-evals/<board-repo name>)")
     a = ap.parse_args(argv)
 
     cases = [F.load_case(p) for p in sorted((a.evals / "cases").glob("*.json"))]
@@ -155,7 +161,8 @@ def main(argv=None):
         sys.exit(f"no cases in {a.evals / 'cases'}")
     configs = a.config or list(CONFIGS)
     stamp = a.rescore.name if a.rescore else datetime.datetime.now().strftime("%Y-%m-%d-%H%M")
-    work = a.rescore or a.evals.resolve() / "work" / stamp
+    root = a.work or pathlib.Path(tempfile.gettempdir()) / "hardware-agent-kit-evals" / a.evals.resolve().parent.name
+    work = a.rescore or root / stamp
 
     for case in cases:
         fixture = work / case["id"] / "fixture"

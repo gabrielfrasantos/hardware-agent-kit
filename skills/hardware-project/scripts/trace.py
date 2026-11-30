@@ -62,7 +62,7 @@ def firmware_ids(path):
             if name.endswith((".md", ".yaml", ".yml", ".json", ".txt", ".hpp", ".cpp", ".h", ".c")):
                 try:
                     with open(os.path.join(base, name), encoding="utf-8", errors="ignore") as f:
-                        ids.update(re.findall(r"\bREQ-[A-Z0-9]+-\d+\b", f.read()))
+                        ids.update(re.findall(r"\bREQ-[A-Z0-9][A-Z0-9-]*\b", f.read()))
                 except OSError:
                     pass
     return ids
@@ -136,7 +136,7 @@ def check(root, firmware=None, allow_empty=False):
             elif did in superseded:
                 warnings.append(f"requirements.md:{n}: {rid} cites {did}, superseded by {superseded[did]}")
         if fw is not None:
-            for req in re.findall(r"\bREQ-[A-Z0-9]+-\d+\b", source):
+            for req in re.findall(r"\bREQ-[A-Z0-9][A-Z0-9-]*\b", source):
                 if req not in fw:
                     errors.append(f"requirements.md:{n}: {rid} cites {req}, not found in the firmware repo")
     for did in dseen:

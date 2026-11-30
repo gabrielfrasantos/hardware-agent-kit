@@ -14,6 +14,7 @@ LOCK = ".hardware-agent-kit.json"
 BLOCK = re.compile(r"<!-- hw-shared:begin (\S+) sha256:(\w+) -->\n(.*?)<!-- hw-shared:end -->\n", re.S)
 REPO_SECTIONS = ["## Domain", "## Build", "## Exceptions"]
 WORKFLOW = ".github/workflows/agents.yml"
+PLACEHOLDERS = ["<board>", "<title>", "<firmware>", "<fab>", "<layers>"]
 
 
 class Kit:
@@ -113,10 +114,16 @@ def shared_block(kit):
     return f"<!-- hw-shared:begin {kit.version()} sha256:{digest(text)} -->\n{text}<!-- hw-shared:end -->\n"
 
 
+def check_agents_md(repo_dir):
+    path = repo_dir / "AGENTS.md"
+    if path.exists() and not BLOCK.search(path.read_text()):
+        sys.exit(f"{path}: no shared block; migrate it by hand first")
+
+
 def sync_agents_md(kit, repo_dir, name):
     path = repo_dir / "AGENTS.md"
     if not path.exists():
-        template = (ROOT / "rules/repo-template.md").read_text().replace("<board>", name)
+        template = (ROOT / "rules/repo-template.md").read_text()   # scaffold.py fills the <board> placeholders
         path.write_text(f"# {name} — Agent Rules\n\n{shared_block(kit)}\n{template}")
         return
     text = path.read_text()
@@ -141,12 +148,15 @@ def consumer_bundles(repo_dir, requested):
     unknown = sorted(set(bundles) - set(Kit().bundles()))
     if unknown:
         sys.exit(f"unknown bundle(s): {', '.join(unknown)}")
+    if "core" not in bundles:
+        sys.exit("bundle 'core' is required: the other bundles' scripts and the AGENTS.md Build commands use it")
     return bundles
 
 
 def sync(repo_dir, requested, name, ref, tag):
     kit = Kit()
     bundles = consumer_bundles(repo_dir, requested)
+    check_agents_md(repo_dir)
     if ref:
         sync_workflow(repo_dir, ref, tag or f"v{kit.version()}")
     lock = repo_dir / LOCK
@@ -157,11 +167,23 @@ def sync(repo_dir, requested, name, ref, tag):
     for stale in previous - set(written):
         path = repo_dir / stale
         path.unlink(missing_ok=True)
-        while path.parent != repo_dir and not any(path.parent.iterdir()):
-            path = path.parent
-            path.rmdir()
+        prune(repo_dir, path.parent)
     lock.write_text(kit.dump({"version": kit.version(), "bundles": bundles, "files": written}))
     return 0
+
+
+def prune(repo_dir, folder):
+    """Remove folders left empty by a stale file, and the __pycache__ that running the scripts left in them."""
+    while folder != repo_dir and folder.is_dir():
+        cache = folder / "__pycache__"
+        if cache.is_dir() and all(f.suffix == ".pyc" for f in cache.iterdir()):
+            for f in cache.iterdir():
+                f.unlink()
+            cache.rmdir()
+        if any(folder.iterdir()):
+            return
+        folder.rmdir()
+        folder = folder.parent
 
 
 def verify(repo_dir):
@@ -173,6 +195,8 @@ def verify(repo_dir):
     elif digest(match.group(3)) != match.group(2):
         errors.append("shared block edited locally; change it in hardware-agent-kit")
     errors += [f"missing section: {s}" for s in REPO_SECTIONS if not re.search(rf"^{re.escape(s)}\b", text, re.M)]
+    repo_part = BLOCK.sub("", text)
+    errors += [f"placeholder {p} not filled: run hardware-project's scaffold.py" for p in PLACEHOLDERS if p in repo_part]
     for e in errors:
         print(f"AGENTS.md: {e}")
     if not (repo_dir / LOCK).exists():

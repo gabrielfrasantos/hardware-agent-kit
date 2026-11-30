@@ -58,7 +58,8 @@ sys.path.insert(0, HERE)
 import boardgeo as G  # noqa: E402
 
 R = G.R
-IO = re.compile(r"^P[A-Z]\d{1,2}$")
+IO = re.compile(r"^(?:P[A-Z]\d{1,2}|P\d\.\d{1,2}|GPIO\d{1,2})$")   # STM32 PA3, nRF P0.13, ESP32/RP2040 GPIO5
+STM32_IO = re.compile(r"^P[A-Z]\d{1,2}$")
 RESERVED = re.compile(r"BOOT|SWDIO|SWCLK", re.I)   # strap and debug pins: their level at reset matters
 INF = 1e9
 EXHAUSTIVE = 5000      # instance combinations searched exhaustively; above this, coordinate descent
@@ -158,8 +159,11 @@ def matches(need, pin):
             if IO.match(pin["name"]):
                 out.append(("GPIO", dict(tag)))
         elif kind == "exti":
-            if IO.match(pin["name"]):
+            # STM32: one EXTI line per pin number, shared across ports. Elsewhere each GPIO has its own interrupt.
+            if STM32_IO.match(pin["name"]):
                 out.append(("EXTI" + re.sub(r"\D", "", pin["name"]), dict(tag)))
+            elif IO.match(pin["name"]):
+                out.append(("IRQ_" + pin["name"], dict(tag)))
         elif kind == "pin":
             if pin["name"] == rx:
                 out.append((pin["name"], dict(tag)))

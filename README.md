@@ -27,6 +27,7 @@ and GitHub Copilot. Same layout as [embedded-agent-kit](https://github.com/embed
 | `scripts/hardware_agent_kit.py` | `build [--check]`, `sync <dir> [--bundles a,b] [--name N] [--ref SHA --tag T]`, `verify <dir>`. |
 | `examples/stepper-ble/` | Worked example board. CI syncs the kit into it and runs every gate. |
 | `evals/` | Eval harness: runs a board repo's cases with and without the kit. |
+| `tests/` | End-to-end tests of `sync`, `scaffold.py` and `verify`. |
 | `docs/design.md` | Plan and decisions (D1, D2, ...). |
 
 Board repos get plain files, not plugins: a Claude Code plugin enabled in a repository's settings does not install

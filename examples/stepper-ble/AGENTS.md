@@ -1,6 +1,6 @@
 # stepper-ble — Agent Rules
 
-<!-- hw-shared:begin 0.1.0 sha256:88e3e8e75c4089e3 -->
+<!-- hw-shared:begin 0.1.0 sha256:1ca7bc5ab7b1e3b1 -->
 Canonical rules for Claude, Copilot and sub-agents on a KiCad board repository. Sections marked *(shared)* come from
 gabrielfrasantos/hardware-agent-kit: edit them there, not here. *(repo)* sections belong to this repository.
 *Exceptions* overrides a shared rule.
@@ -22,14 +22,15 @@ gabrielfrasantos/hardware-agent-kit: edit them there, not here. *(repo)* section
 1. Read `docs/plan.md`. Work only in the current phase.
    Do not start a phase before the owner signs off the gate of the previous phase.
 2. Read *Domain* and *Build*. Load the skill for the work (see *Skills*) before you start.
-3. Change the schematic in `scripts/schgen/`, not in the `.kicad_sch` files. Build it, then check it against intent.
+3. Change the schematic in `scripts/schgen/`, not in the `.kicad_sch` files. Build it.
+   Then check it against intent.
 4. A changed decision gets a new `D-<NNN>` row in `docs/decisions.md`.
    Mark the old row "Superseded by D-<NNN> (date)". Never delete it.
 5. Run the *Build* commands that the change touches. Fix each failure.
    Never weaken a gate, a baseline or a test to get green.
 6. Run `trace.py` at each gate. Update `PROJECT_CONTEXT.md` at each gate.
-7. Design change: run the `board-reviewer` agent, or ask the user to run it. Fix each BLOCKER and MAJOR finding,
-   or record an accepted deviation in `docs/decisions.md`.
+7. Design change: run the `board-reviewer` agent, or ask the user to run it. Fix each BLOCKER.
+   Fix each MAJOR finding, or record an accepted deviation in `docs/decisions.md`.
 8. Report changed files and the pass/fail of each command.
 
 ## Commits & pull requests *(shared)*
@@ -49,7 +50,8 @@ release-please makes the changelog and the version from these titles. It ignores
   page, a firmware file and line, or a script in `simulation/` that reproduces it.
 - A number without a source is marked **ASSUMPTION** and listed in the open items of its document.
 - The firmware is the requirement source. Each `docs/requirements.md` row traces to a firmware `REQ-*` ID,
-  a firmware file and line, or a `D-<NNN>`.
+  a firmware file and line, a skill section, or a `D-<NNN>`.
+- `trace.py --firmware <checkout>` confirms that each cited `REQ-*` ID exists in the firmware.
 - The datasheet wins over a skill. A decision that departs from a skill states the reason.
 
 ## Parts & pins *(shared)*
@@ -118,26 +120,30 @@ Load the skill before the work, when it is installed:
 
 ## Build *(repo)*
 
+The CI job `example-board` runs these on each pull request.
+
 ```bash
 HW=.claude/skills
 B=hardware/stepper-ble/stepper-ble.kicad_pcb
+python3 scripts/make_library.py
 python3 $HW/schematic-capture/scripts/schgen.py build scripts/schgen/config.py
 python3 $HW/schematic-capture/scripts/schgen.py check scripts/schgen/config.py
-python3 $HW/schematic-capture/scripts/library_check.py $B
-python3 $HW/pcb-copper/scripts/netclasses.py apply hardware/stepper-ble/stepper-ble.kicad_pro
-python3 $HW/pcb-design-rules/scripts/pcb_rules.py apply hardware/stepper-ble/stepper-ble.kicad_pro --fab jlcpcb --netclasses
-python3 $HW/pcb-placement/scripts/sync.py $B
-python3 $HW/pcb-placement/scripts/place.py gate $B
-python3 $HW/pcb-placement/scripts/pins.py assign $B --mcu U401 --needs pin-data/pin-needs.txt --out pin-data/pinmap.txt
-python3 $HW/pcb-design-rules/scripts/pcb_rules.py check $B --report pcb-quality.md
+python3 $HW/schematic-capture/scripts/schgen.py equivalence scripts/schgen/config.py HEAD
+python3 $HW/pcb-placement/scripts/sync.py $B --check
+python3 $HW/pcb-design-rules/scripts/pcb_rules.py check $B --allow-unrouted --gate zone_islands=2
 python3 $HW/pcb-copper/scripts/netclasses.py check $B
+python3 $HW/pcb-design-rules/scripts/silk.py check $B
+python3 $HW/pcb-placement/scripts/place.py gate $B --enforce --baseline hardware/stepper-ble/placement-baseline.json
+python3 $HW/pcb-placement/scripts/pins.py check $B --mcu U401 --needs pin-data/pin-needs.txt
+python3 $HW/schematic-capture/scripts/library_check.py $B
 python3 $HW/hardware-project/scripts/trace.py
-python3 $HW/hardware-project/scripts/export_bom.py && python3 $HW/hardware-project/scripts/jlc_stock.py bom/bom.csv --boards 5
-python3 $HW/hardware-project/scripts/export_review.py
-python3 $HW/hardware-project/scripts/export_jlcpcb.py
+python3 $HW/design-review/scripts/review.py hardware/stepper-ble --allow-unrouted --voltage VM=30 --voltage VIN_RAW=30 --out review
 ```
 
 ## Exceptions *(repo)*
 
 - No firmware repo (D-017): each `docs/requirements.md` row traces to a decision or a skill section.
 - `.claude/skills/`, `.claude/agents/` and `.github/` are synced by CI, not committed: the kit holds the sources.
+- The board is placed, not routed (D-027): `--allow-unrouted` on `pcb_rules.py check` and `review.py`.
+- `--gate zone_islands=2`: two pour islands are accepted before routing (README, *Gates*). The cause is not recorded.
+- `--voltage VM=30 --voltage VIN_RAW=30`: the 30 V maximum input; the net names do not state it.

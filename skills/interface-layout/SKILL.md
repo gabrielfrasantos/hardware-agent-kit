@@ -152,7 +152,7 @@ Companion skills: `mcu-circuit-design` (schematic side of these interfaces), `hi
   - Würth treats these options as experimental and stitches the shield ground every 4 mm [WE-ETH].
 - **Bob Smith termination is debated.**
   - The TI recipe is 75 Ω + 1000 pF / 2 kV to chassis [SNLA079]. Würth gives a variant [WE-ETH].
-  - Würth and a 2023 IEEE study show that the 150 Ω-per-pair assumption is false and that the optimum depends on the metric [WE-ETH][POLIMI].
+  - Würth and a 2023 IEEE study show that the 150 Ω-per-pair assumption does not hold and that the optimum depends on the metric [WE-ETH][POLIMI].
   - TI's newer checklist omits it [SNLA387].
   - Provide footprints, and decide by EMC test.
 - **Centre taps.** Follow the PHY. Voltage-mode PHYs DC-decouple the centre tap to GND with a capacitor [WE-ETH]. The 49.9 Ω + 0.1 µF termination belongs to current-mode PHYs such as DP83848 only [SNLA079].

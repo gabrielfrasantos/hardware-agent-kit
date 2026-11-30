@@ -111,7 +111,7 @@ Put its HF capacitor (100 nF–1 µF, 0402/0603) **closest to the switch pins**,
   Give small passives on a pour **thermal reliefs**. JLCPCB uses four 0.254 mm spokes for most connections, against tombstoning [JLC-SMT].
   Widen the spokes when the part carries current. On THT pins, spoke width × count must be ≥ the required width.
 - **Specify inner copper weight** to the fab. Many fabs default to 0.5 oz inner.
-- Give high-current connectors copper on all layers and multiple vias per pin.
+- Where possible, give high-current connectors copper on all layers and multiple vias per pin.
 
 ### 3.6 Current sensing
 - **Kelvin sense.** Take the sense traces from the **inner edges** of the shunt pads (or the sense pads of 4-terminal shunts).
@@ -168,7 +168,7 @@ Put its HF capacitor (100 nF–1 µF, 0402/0603) **closest to the switch pins**,
    - keepouts on the pours (Freerouting treats pours as routable conduction areas and will cross them);
    - a clean-up pass afterwards (§5).
    
-   For a professional-looking board, route these nets by script with layer-direction discipline.
+   For a professional-looking board, prefer to route these nets by script with layer-direction discipline.
    Alternatively, leave them to the user in KiCad's interactive router, and say so.
 6. **Fills, GND stitching** (about every 5 mm along plane edges and around RF/switching areas), **then DRC**.
 
@@ -185,7 +185,7 @@ Check each item. Fix or report every miss:
 - **Pour quality.** No slivers under 0.5 mm, no isolated islands, no starved thermals. Pour edges follow the parts, not a raster.
 - **Silkscreen.** References readable, on the side and orientation of their part, not on pads, not hidden by default. Polarity and pin-1 marks visible. Connector labels and the isolation-gap outline present.
 
-Measure the metrics by script, per net: segment count, vias, length/Manhattan ratio, acute angles. Report the worst ten.
+You can measure the metrics by script, per net: segment count, vias, length/Manhattan ratio, acute angles. Report the worst ten.
 
 ## 6. KiCad mechanics
 

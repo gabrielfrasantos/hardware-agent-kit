@@ -117,6 +117,14 @@ class Trace(unittest.TestCase):
         self.assertEqual(len(errors), 1)
         self.assertIn("REQ-DRIVE-099", errors[0])
 
+    def test_firmware_ids_of_any_shape(self):
+        d = self.repo("| HW-DRV-001 | a | REQ-MOTOR-OC-001, REQ-12, REQ-X-9 | R |\n", "")
+        fw = pathlib.Path(tempfile.mkdtemp())
+        (fw / "req.md").write_text("REQ-MOTOR-OC-001 and REQ-12.\n")
+        errors = trace.check(d, fw)["errors"]
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("REQ-X-9", errors[0])
+
 
 class Stock(unittest.TestCase):
     PARTS = {

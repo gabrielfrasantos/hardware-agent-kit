@@ -1,7 +1,7 @@
 # {{NAME}}: design guide (the reviewer's rubric)
 
 The engineering rationale behind every check the `board-reviewer` agent makes. Generic rules live in the
-`hardware-design` skills; cite their sections instead of copying them. Keep here only what is specific to this
+kit's skills; cite their sections instead of copying them. Keep here only what is specific to this
 board: its risks, its operating points, its accepted deviations. Every number with its source.
 
 ## 1. Power entry and protection

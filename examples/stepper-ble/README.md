@@ -84,7 +84,7 @@ without an ESD part (VIN_N, CC1/CC2, the TC2030 land: D-003, D-008, D-009).
 - **Terminal-block orientation**: the wire entry is taken to be the footprint's +y side (from its fab drawing); the
   3D models were not installed, so no render confirmed it.
 - **L201 saturation current** (OI-3) and the DRV8711 V5 capacitor value (OI-5) are unresolved datasheet questions.
-- **The reviewer agent** (`.claude/agents/stepper-ble-board-reviewer.md`) has not reviewed the board; `review.py`'s
+- **The reviewer agent** (`.claude/agents/board-reviewer.md`) has not reviewed the board; `review.py`'s
   scripted checks have.
 - **Reversed 24 V with USB connected** is not protected (D-003).
 - No gate is signed off by an owner (`docs/plan.md`).

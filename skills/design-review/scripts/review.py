@@ -35,6 +35,7 @@ needed), else from a netlist (--netlist, or exported with kicad-cli), so a schem
 import argparse
 import datetime
 import glob
+import hashlib
 import json
 import os
 import shutil
@@ -338,6 +339,23 @@ def report_md(meta, findings):
     return "\n".join(lines) + "\n"
 
 
+def input_hashes(*paths):
+    """sha256 of each KiCad input, and of every sheet next to the root schematic: the reviewer compares them to
+    the files it sees, to know whether the package is stale."""
+    files = set()
+    for p in paths:
+        if p and os.path.isfile(p):
+            files.add(p)
+            if p.endswith(".kicad_sch"):
+                d = os.path.dirname(os.path.abspath(p))
+                files.update(os.path.join(d, f) for f in os.listdir(d) if f.endswith(".kicad_sch"))
+    out = {}
+    for f in sorted(files):
+        with open(f, "rb") as fh:
+            out[os.path.relpath(f)] = hashlib.sha256(fh.read()).hexdigest()
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("project")
@@ -448,6 +466,7 @@ def _review(a, name, root, out, work, pro, board, sch, cli, skip, require):
                 model=model.source if model else "no model", steps=ran, checks=checks,
                 required=sorted(require, key=STEPS.index), incomplete_required=incomplete,
                 inputs=dict(project=pro, board=board, schematic=sch, netlist=netlist, kicad_cli=cli),
+                input_sha256=input_hashes(pro, board, sch),
                 voltages=model.overrides if model else {})
     counts = {s: sum(1 for x in findings if x["severity"] == s) for s in SEVERITY}
     with open(os.path.join(out, "findings.json"), "w") as f:

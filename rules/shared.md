@@ -19,14 +19,15 @@ gabrielfrasantos/hardware-agent-kit: edit them there, not here. *(repo)* section
 1. Read `docs/plan.md`. Work only in the current phase.
    Do not start a phase before the owner signs off the gate of the previous phase.
 2. Read *Domain* and *Build*. Load the skill for the work (see *Skills*) before you start.
-3. Change the schematic in `scripts/schgen/`, not in the `.kicad_sch` files. Build it, then check it against intent.
+3. Change the schematic in `scripts/schgen/`, not in the `.kicad_sch` files. Build it.
+   Then check it against intent.
 4. A changed decision gets a new `D-<NNN>` row in `docs/decisions.md`.
    Mark the old row "Superseded by D-<NNN> (date)". Never delete it.
 5. Run the *Build* commands that the change touches. Fix each failure.
    Never weaken a gate, a baseline or a test to get green.
 6. Run `trace.py` at each gate. Update `PROJECT_CONTEXT.md` at each gate.
-7. Design change: run the `board-reviewer` agent, or ask the user to run it. Fix each BLOCKER and MAJOR finding,
-   or record an accepted deviation in `docs/decisions.md`.
+7. Design change: run the `board-reviewer` agent, or ask the user to run it. Fix each BLOCKER.
+   Fix each MAJOR finding, or record an accepted deviation in `docs/decisions.md`.
 8. Report changed files and the pass/fail of each command.
 
 ## Commits & pull requests *(shared)*
@@ -46,7 +47,8 @@ release-please makes the changelog and the version from these titles. It ignores
   page, a firmware file and line, or a script in `simulation/` that reproduces it.
 - A number without a source is marked **ASSUMPTION** and listed in the open items of its document.
 - The firmware is the requirement source. Each `docs/requirements.md` row traces to a firmware `REQ-*` ID,
-  a firmware file and line, or a `D-<NNN>`.
+  a firmware file and line, a skill section, or a `D-<NNN>`.
+- `trace.py --firmware <checkout>` confirms that each cited `REQ-*` ID exists in the firmware.
 - The datasheet wins over a skill. A decision that departs from a skill states the reason.
 
 ## Parts & pins *(shared)*
