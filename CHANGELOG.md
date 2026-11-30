@@ -1,5 +1,38 @@
 # Changelog
 
+## [0.2.0](https://github.com/gabrielfrasantos/hardware-agent-kit/compare/v0.1.0...v0.2.0) (2026-11-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* the Claude Code plugin marketplace (hardware-skills, hardware-design) is removed. Board repos run hardware_agent_kit.py sync instead; see README "Add a board repo".
+
+### Features
+
+* **examples:** agent-neutral scaffold, headless net classes, and an example board gated in CI ([#26](https://github.com/gabrielfrasantos/hardware-agent-kit/issues/26)) ([ceb8151](https://github.com/gabrielfrasantos/hardware-agent-kit/commit/ceb8151296a1391ca48618546a43fc8e333f1985))
+* **examples:** rebuild stepper-ble from the skills alone ([#28](https://github.com/gabrielfrasantos/hardware-agent-kit/issues/28)) ([91a62e4](https://github.com/gabrielfrasantos/hardware-agent-kit/commit/91a62e47ef61eeeacb62ffb99b1ac48a99035473))
+* **examples:** redraw stepper-ble's schematic and re-place its board ([#27](https://github.com/gabrielfrasantos/hardware-agent-kit/issues/27)) ([cce86ac](https://github.com/gabrielfrasantos/hardware-agent-kit/commit/cce86ac501750ced59682f6ea4b0770052a93c3f))
+* **hardware-project:** environmental and mechanical requirements, STEP model in the release ([#44](https://github.com/gabrielfrasantos/hardware-agent-kit/issues/44)) ([0d6cbba](https://github.com/gabrielfrasantos/hardware-agent-kit/commit/0d6cbba2bcf0da8f7572468608e72ec4003f4a1f))
+* **hardware-project:** one board revision everywhere, release tag &lt;board&gt;-v&lt;REV&gt; ([#42](https://github.com/gabrielfrasantos/hardware-agent-kit/issues/42)) ([e3db473](https://github.com/gabrielfrasantos/hardware-agent-kit/commit/e3db4735fdc7ed7d2db926eaf39e7b8d34bad23f))
+* **hardware-project:** standard bring-up sequence, checked against the B requirements ([#43](https://github.com/gabrielfrasantos/hardware-agent-kit/issues/43)) ([22e0a4f](https://github.com/gabrielfrasantos/hardware-agent-kit/commit/22e0a4fa4179bb9ed7f9128b74072c74b1c4620b))
+* **mcu-circuit-design:** hardware revision ID, straps or ADC ladder, sized and checked ([#46](https://github.com/gabrielfrasantos/hardware-agent-kit/issues/46)) ([012e484](https://github.com/gabrielfrasantos/hardware-agent-kit/commit/012e4845fe415195f38f0cdcbedd9a803f1d661d))
+* **pcb-design-rules:** net-integrity gates and a KiCad nightly canary ([#31](https://github.com/gabrielfrasantos/hardware-agent-kit/issues/31)) ([2de1b8c](https://github.com/gabrielfrasantos/hardware-agent-kit/commit/2de1b8c7e109843752d437ab373c44e775280ebe))
+* **pcb-placement:** board description for firmware, pin-data/board.json ([#45](https://github.com/gabrielfrasantos/hardware-agent-kit/issues/45)) ([e7e0458](https://github.com/gabrielfrasantos/hardware-agent-kit/commit/e7e04580262a13bc339d409612f963dd5ef4bd87))
+* **pcb-placement:** update the board from the schematic without KiCad's window ([#30](https://github.com/gabrielfrasantos/hardware-agent-kit/issues/30)) ([4fc7a6f](https://github.com/gabrielfrasantos/hardware-agent-kit/commit/4fc7a6f625edcca6bf87022ebbbe58b2081a5d56))
+* **pcb-routing:** autoroute with Freerouting from a text-based DSN ([#32](https://github.com/gabrielfrasantos/hardware-agent-kit/issues/32)) ([eda001c](https://github.com/gabrielfrasantos/hardware-agent-kit/commit/eda001c1eca62bb8c7736dd83dba24ad4f036432))
+* **production-test:** programming, serial number and calibration plan ([#48](https://github.com/gabrielfrasantos/hardware-agent-kit/issues/48)) ([7ee3f77](https://github.com/gabrielfrasantos/hardware-agent-kit/commit/7ee3f77b67cf0f3890589ffec3bd538556a39793))
+* **production-test:** test access per fixture type; H3 status ([#47](https://github.com/gabrielfrasantos/hardware-agent-kit/issues/47)) ([db9fccd](https://github.com/gabrielfrasantos/hardware-agent-kit/commit/db9fccd55310222ff3f1ef4af28146c491b7e577))
+* rename to hardware-agent-kit and sync board repos as plain files ([#34](https://github.com/gabrielfrasantos/hardware-agent-kit/issues/34)) ([75d723d](https://github.com/gabrielfrasantos/hardware-agent-kit/commit/75d723d23d8fcb6ffaac6ff20e6918413a8e705b))
+
+
+### Bug Fixes
+
+* audit findings in the kit, reviewer, rules and skills ([#39](https://github.com/gabrielfrasantos/hardware-agent-kit/issues/39)) ([66e4004](https://github.com/gabrielfrasantos/hardware-agent-kit/commit/66e40044352c6761f11136eab791cdecbfc94b07))
+* **plugin:** close the gaps the skills-only rebuild found ([#29](https://github.com/gabrielfrasantos/hardware-agent-kit/issues/29)) ([34a8cb9](https://github.com/gabrielfrasantos/hardware-agent-kit/commit/34a8cb9a5e9d154d6e03f1f950e862d213c169db))
+* **review:** calibration from the first real board review ([#21](https://github.com/gabrielfrasantos/hardware-agent-kit/issues/21)) ([#22](https://github.com/gabrielfrasantos/hardware-agent-kit/issues/22)) ([8458677](https://github.com/gabrielfrasantos/hardware-agent-kit/commit/8458677b15fa4569b3cccd82b0169103f89ceefc))
+* **rules:** JLCPCB PTH pad hole to inner-layer copper is 0.3 mm ([#23](https://github.com/gabrielfrasantos/hardware-agent-kit/issues/23)) ([069aa8e](https://github.com/gabrielfrasantos/hardware-agent-kit/commit/069aa8e80e2ef05dd6c3839de898dae84db4eb90))
+* sync identity and atomic writes, review check status, assembly reconciliation, trace inputs ([#33](https://github.com/gabrielfrasantos/hardware-agent-kit/issues/33)) ([0f908b2](https://github.com/gabrielfrasantos/hardware-agent-kit/commit/0f908b225cba66cb342f727473c6af2a07150034))
+
 ## 0.1.0 (2026-11-22)
 
 
