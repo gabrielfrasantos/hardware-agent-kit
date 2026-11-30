@@ -24,6 +24,15 @@ Verification methods:
 
 | ID | Requirement | Source | Verify |
 |---|---|---|---|
+| HW-MEC-001 | ASSUMPTION: board outline, mounting holes, and the enclosure envelope (height allowed above and below the board, keep-outs). The release's STEP model is checked against it. | D-xxx | R |
+| HW-MEC-002 | ASSUMPTION: position and orientation of each connector, switch, LED and antenna that meets the enclosure, from the enclosure drawing. | D-xxx | R |
+
+## Environment
+
+| ID | Requirement | Source | Verify |
+|---|---|---|---|
+| HW-ENV-001 | ASSUMPTION: operating and storage ambient temperature range. Every part is rated for it, derated where its datasheet says. | D-xxx | R, T |
+| HW-ENV-002 | ASSUMPTION: humidity (non-condensing or condensing), and whether the board needs conformal coating (then: which areas stay uncoated). | D-xxx | R |
 
 ## Manufacturing
 

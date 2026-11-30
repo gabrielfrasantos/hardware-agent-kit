@@ -14,6 +14,7 @@ Per board, stages ./release/<board>/ and zips it to ./release/<board>-v<REV>.zip
   - gerbers/                 Gerber files + Excellon drill (PTH/NPTH separate)
   - bom.csv                  JLCPCB BOM   (Comment, Designator, Footprint, LCSC Part #)
   - cpl.csv                  JLCPCB CPL   (Designator, Val, Package, Mid X/Y, Rotation, Layer)
+  - <board>.step             3D model of the assembled board, for the enclosure (HW-MEC-*)
 
 Before zipping, the BOM and CPL are checked against the board (assembly.py): every fitted part must be in both,
 every BOM line must be a fitted part, and both files must be well-formed. DNP parts and parts marked
@@ -212,6 +213,15 @@ def export_board_pdfs(cli: str) -> None:
             f"Board PDF: {fname}")
 
 
+def export_step(cli: str) -> None:
+    """3D model for the enclosure design. --subst-models uses KiCad's STEP models where a footprint names a WRL."""
+    run(cli, ["pcb", "export", "step",
+              "-o", str(STAGE_DIR / f"{PROJECT_NAME}.step"),
+              "--subst-models", "--force",
+              str(PCB_FILE)],
+        "Board STEP model")
+
+
 def export_gerbers(cli: str) -> None:
     GERBER_DIR.mkdir(parents=True, exist_ok=True)
     for f in GERBER_DIR.glob("*"):
@@ -372,6 +382,7 @@ def main() -> None:
 
     export_schematic_pdf(cli)
     export_board_pdfs(cli)
+    export_step(cli)
     export_gerbers(cli)
     export_bom(cli)
     export_cpl(cli)

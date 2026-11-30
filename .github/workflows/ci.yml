@@ -119,3 +119,12 @@ jobs:
           $PY $HW/hardware-project/scripts/revision.py check
           $PY $HW/hardware-project/scripts/trace.py
           $PY $HW/design-review/scripts/review.py hardware/stepper-ble --allow-unrouted --voltage VM=30 --voltage VIN_RAW=30 --out review
+      - name: Release package with the STEP model (export_release.py)
+        working-directory: examples/stepper-ble
+        env:
+          HW: .claude/skills
+          PY: ${{ github.workspace }}/.venv/bin/python
+        run: |
+          set -euo pipefail
+          $PY $HW/hardware-project/scripts/export_release.py
+          unzip -l release/stepper-ble-vA.zip | tee /dev/stderr | grep -q "stepper-ble.step"
