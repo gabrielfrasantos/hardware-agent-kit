@@ -20,19 +20,13 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "pcb-design-rules", "scripts"))
 import pcb_rules as R  # noqa: E402
+from nets import GROUND, VOLT_DEC, VOLT_NAME, base, class_voltage, is_ground, name_voltage  # noqa: E402,F401
 
-GROUND = re.compile(r"^(GND|AGND|DGND|PGND|SGND|GNDA|GNDD|GNDPWR|GNDREF|VSS|VSSA|GND_\w+|\w+_GND|EARTH|0V)$", re.I)
-VOLT_NAME = re.compile(r"(?<![0-9A-Z.])\+?(\d{1,3})V(\d{1,2})?(?![0-9A-Z])", re.I)
-VOLT_DEC = re.compile(r"(?<![0-9A-Z.])\+?(\d{1,3}\.\d{1,3})V(?![0-9A-Z])", re.I)
 SI = {"p": 1e-12, "n": 1e-9, "u": 1e-6, "µ": 1e-6, "m": 1e-3, "k": 1e3, "K": 1e3, "M": 1e6, "G": 1e9, "R": 1.0}
 
 
-def base(net):
-    return (net or "").rsplit("/", 1)[-1]
 
 
-def is_ground(net):
-    return bool(net) and bool(GROUND.match(base(net)))
 
 
 def parse_value(text, unit=""):
@@ -62,20 +56,6 @@ def rated_voltage(part):
     return None
 
 
-def name_voltage(net):
-    """Voltage implied by a power net's name: +3V3 -> 3.3, 5V -> 5, 12V_IN -> 12, +1.8V -> 1.8, VBUS -> 5."""
-    b = base(net).upper()
-    if is_ground(net):
-        return 0.0
-    if b in ("VBUS", "USB_VBUS"):
-        return 5.0
-    m = VOLT_DEC.search(b)
-    if m:
-        return float(m.group(1))
-    m = VOLT_NAME.search(b)
-    if m:
-        return float(f"{m.group(1)}.{m.group(2)}") if m.group(2) else float(m.group(1))
-    return None
 
 
 class Design:
@@ -122,9 +102,9 @@ class Design:
         if is_ground(net):
             return 0.0
         if self.classes:
-            m = re.search(r"_(\d+(?:[.p]\d+)?)V$", self.classes(net) or "")
-            if m:
-                return float(m.group(1).replace("p", "."))
+            v = class_voltage(self.classes(net))
+            if v is not None:
+                return v
         return name_voltage(net)
 
     def kind(self, ref):

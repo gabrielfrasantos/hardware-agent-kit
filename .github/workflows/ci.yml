@@ -115,6 +115,7 @@ jobs:
           $PY $HW/pcb-design-rules/scripts/silk.py check $B
           $PY $HW/pcb-placement/scripts/place.py gate $B --enforce --baseline hardware/stepper-ble/placement-baseline.json
           $PY $HW/pcb-placement/scripts/pins.py check $B --mcu U401 --needs pin-data/pin-needs.txt
+          $PY $HW/pcb-placement/scripts/pins.py export $B --mcu U401 --needs pin-data/pin-needs.txt --voltage VM=24 --voltage VIN_RAW=24 --check
           $PY $HW/schematic-capture/scripts/library_check.py $B
           $PY $HW/hardware-project/scripts/revision.py check
           $PY $HW/hardware-project/scripts/trace.py

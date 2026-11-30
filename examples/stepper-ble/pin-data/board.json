@@ -1,0 +1,193 @@
+{
+  "board": "stepper-ble",
+  "revision": "A",
+  "mcu": {
+    "ref": "U401",
+    "symbol": "MCU_ST_STM32WB:STM32WB55CGUx"
+  },
+  "functions": {
+    "BTN_USER": {
+      "pin": "PB5",
+      "pad": "45",
+      "signal": "EXTI5",
+      "peripheral": null,
+      "interrupt": "EXTI5",
+      "group": null
+    },
+    "DRV_BEMF": {
+      "pin": "PA8",
+      "pad": "17",
+      "signal": "ADC1_IN15",
+      "peripheral": "ADC1",
+      "interrupt": null,
+      "group": null
+    },
+    "DRV_DIR": {
+      "pin": "PA15",
+      "pad": "42",
+      "signal": "GPIO",
+      "peripheral": null,
+      "interrupt": null,
+      "group": null
+    },
+    "DRV_FAULTN": {
+      "pin": "PA4",
+      "pad": "13",
+      "signal": "EXTI4",
+      "peripheral": null,
+      "interrupt": "EXTI4",
+      "group": null
+    },
+    "DRV_MISO": {
+      "pin": "PA6",
+      "pad": "15",
+      "signal": "SPI1_MISO",
+      "peripheral": "SPI1",
+      "interrupt": null,
+      "group": "drv"
+    },
+    "DRV_MOSI": {
+      "pin": "PA7",
+      "pad": "16",
+      "signal": "SPI1_MOSI",
+      "peripheral": "SPI1",
+      "interrupt": null,
+      "group": "drv"
+    },
+    "DRV_RESET": {
+      "pin": "PB0",
+      "pad": "28",
+      "signal": "GPIO",
+      "peripheral": null,
+      "interrupt": null,
+      "group": null
+    },
+    "DRV_SCLK": {
+      "pin": "PA5",
+      "pad": "14",
+      "signal": "SPI1_SCK",
+      "peripheral": "SPI1",
+      "interrupt": null,
+      "group": "drv"
+    },
+    "DRV_SCS": {
+      "pin": "PB1",
+      "pad": "29",
+      "signal": "GPIO",
+      "peripheral": null,
+      "interrupt": null,
+      "group": null
+    },
+    "DRV_SLEEPN": {
+      "pin": "PE4",
+      "pad": "30",
+      "signal": "GPIO",
+      "peripheral": null,
+      "interrupt": null,
+      "group": null
+    },
+    "DRV_STALLN": {
+      "pin": "PB2",
+      "pad": "19",
+      "signal": "EXTI2",
+      "peripheral": null,
+      "interrupt": "EXTI2",
+      "group": null
+    },
+    "DRV_STEP": {
+      "pin": "PA10",
+      "pad": "36",
+      "signal": "TIM1_CH3",
+      "peripheral": "TIM1",
+      "interrupt": null,
+      "group": null
+    },
+    "LED_FAULT": {
+      "pin": "PB6",
+      "pad": "46",
+      "signal": "GPIO",
+      "peripheral": null,
+      "interrupt": null,
+      "group": null
+    },
+    "LED_STATUS": {
+      "pin": "PB7",
+      "pad": "47",
+      "signal": "GPIO",
+      "peripheral": null,
+      "interrupt": null,
+      "group": null
+    },
+    "NTC_SENSE": {
+      "pin": "PA9",
+      "pad": "18",
+      "signal": "ADC1_IN16",
+      "peripheral": "ADC1",
+      "interrupt": null,
+      "group": null
+    },
+    "SWCLK": {
+      "pin": "PA14",
+      "pad": "41",
+      "signal": "PA14",
+      "peripheral": null,
+      "interrupt": null,
+      "group": null
+    },
+    "SWDIO": {
+      "pin": "PA13",
+      "pad": "39",
+      "signal": "PA13",
+      "peripheral": null,
+      "interrupt": null,
+      "group": null
+    },
+    "SWO": {
+      "pin": "PB3",
+      "pad": "43",
+      "signal": "PB3",
+      "peripheral": null,
+      "interrupt": null,
+      "group": null
+    },
+    "USB_DM": {
+      "pin": "PA11",
+      "pad": "37",
+      "signal": "PA11",
+      "peripheral": null,
+      "interrupt": null,
+      "group": null
+    },
+    "USB_DP": {
+      "pin": "PA12",
+      "pad": "38",
+      "signal": "PA12",
+      "peripheral": null,
+      "interrupt": null,
+      "group": null
+    },
+    "VM_SENSE": {
+      "pin": "PA3",
+      "pad": "12",
+      "signal": "ADC1_IN8",
+      "peripheral": "ADC1",
+      "interrupt": null,
+      "group": null
+    }
+  },
+  "rails": {
+    "+3V3": 3.3,
+    "+5V": 5.0,
+    "5V_BUCK": 5.0,
+    "BUCK_VCC_5V": 5.0,
+    "DRV_1V8": 1.8,
+    "DRV_5V": 5.0,
+    "VBUS": 5.0,
+    "VIN_RAW": 24.0,
+    "VM": 24.0
+  },
+  "grounds": [
+    "GND"
+  ],
+  "generated_by": "pcb-placement pins.py export"
+}

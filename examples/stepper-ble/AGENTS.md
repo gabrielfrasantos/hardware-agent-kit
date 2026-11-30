@@ -1,6 +1,6 @@
 # stepper-ble — Agent Rules
 
-<!-- hw-shared:begin 0.1.0 sha256:a26a1082f1d7bb12 -->
+<!-- hw-shared:begin 0.1.0 sha256:2de652f5ad5d3bcd -->
 Canonical rules for Claude, Copilot and sub-agents on a KiCad board repository. Sections marked *(shared)* come from
 gabrielfrasantos/hardware-agent-kit: edit them there, not here. *(repo)* sections belong to this repository.
 *Exceptions* overrides a shared rule.
@@ -61,6 +61,8 @@ release-please makes the changelog and the version from these titles. It ignores
   Record each change and erratum in `docs/changes.md`.
 - The firmware's pin needs are in `pin-data/pin-needs.txt`.
   `pins.py assign` writes `pin-data/pinmap.txt` after placement. A decision freezes it.
+- `pins.py export` writes `pin-data/board.json`, the board description for firmware (D41).
+  Commit it with each pin or rail change. CI checks it with `--check`.
 
 ## Layout *(shared)*
 
@@ -137,6 +139,7 @@ python3 $HW/pcb-copper/scripts/netclasses.py check $B
 python3 $HW/pcb-design-rules/scripts/silk.py check $B
 python3 $HW/pcb-placement/scripts/place.py gate $B --enforce --baseline hardware/stepper-ble/placement-baseline.json
 python3 $HW/pcb-placement/scripts/pins.py check $B --mcu U401 --needs pin-data/pin-needs.txt
+python3 $HW/pcb-placement/scripts/pins.py export $B --mcu U401 --needs pin-data/pin-needs.txt --voltage VM=24 --voltage VIN_RAW=24 --check
 python3 $HW/schematic-capture/scripts/library_check.py $B
 python3 $HW/hardware-project/scripts/revision.py check
 python3 $HW/hardware-project/scripts/trace.py
@@ -150,3 +153,4 @@ python3 $HW/design-review/scripts/review.py hardware/stepper-ble --allow-unroute
 - The board is placed, not routed (D-027): `--allow-unrouted` on `pcb_rules.py check` and `review.py`.
 - `--gate zone_islands=2`: two pour islands are accepted before routing (README, *Gates*). The cause is not recorded.
 - `--voltage VM=30 --voltage VIN_RAW=30`: the 30 V maximum input; the net names do not state it.
+- `pins.py export --voltage VM=24 --voltage VIN_RAW=24`: `board.json` gives firmware the 24 V nominal input (HW-PWR-001).

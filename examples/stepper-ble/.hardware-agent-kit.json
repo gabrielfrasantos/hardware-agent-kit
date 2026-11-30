@@ -45,6 +45,7 @@
     ".claude/skills/pcb-design-rules/profiles/seeed.json",
     ".claude/skills/pcb-design-rules/profiles/stackups.json",
     ".claude/skills/pcb-design-rules/scripts/copper.py",
+    ".claude/skills/pcb-design-rules/scripts/nets.py",
     ".claude/skills/pcb-design-rules/scripts/pcb_rules.py",
     ".claude/skills/pcb-design-rules/scripts/silk.py",
     ".claude/skills/pcb-placement/SKILL.md",

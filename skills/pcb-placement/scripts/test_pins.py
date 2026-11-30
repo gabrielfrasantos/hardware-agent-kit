@@ -2,6 +2,7 @@
 """Self-test for pins.py. Run: python3 test_pins.py (no KiCad needed)."""
 import contextlib
 import io
+import json
 import os
 import sys
 import tempfile
@@ -106,6 +107,31 @@ class Pins(unittest.TestCase):
         self.assertEqual(P.matches(exti, {"name": "P0.13", "alternates": []}), [("IRQ_P0.13", {})])
         self.assertEqual(P.matches(exti, {"name": "GPIO5", "alternates": []}), [("IRQ_GPIO5", {})])
         self.assertEqual(P.matches(gpio, {"name": "VDD", "alternates": []}), [])
+
+    def test_export_describes_the_board_for_firmware(self):
+        out = os.path.join(self.dir, "board.json")
+
+        def export(board, *extra):
+            with open(self.needs, "w") as f:
+                f.write("SCK SPI{n}_SCK bus\nMOSI SPI{n}_MOSI bus\nINT EXTI\n")
+            with contextlib.redirect_stdout(io.StringIO()):
+                return P.main(["export", board, "--mcu", "U1", "--needs", self.needs, "--pin-data", self.csv,
+                               "--out", out, *extra])
+        b = self.board({"5": "SCK", "6": "MOSI", "1": "INT", "8": "+3V3"}, part("R1", 60, 50, "VM"),
+                       part("R2", 61, 50, "GND"))
+        self.assertEqual(export(b, "--voltage", "VM=24"), 0)
+        with open(out) as f:
+            d = json.load(f)
+        self.assertEqual(d["functions"]["SCK"], dict(pin="PC5", pad="5", signal="SPI1_SCK", peripheral="SPI1",
+                                                     interrupt=None, group="bus"))
+        self.assertEqual(d["functions"]["INT"]["interrupt"], "EXTI1")
+        self.assertEqual((d["rails"], d["grounds"], d["mcu"]["ref"]), ({"+3V3": 3.3, "VM": 24.0}, ["GND"], "U1"))
+        self.assertEqual(export(b, "--voltage", "VM=24", "--check"), 0, "a fresh export matches")
+        moved = self.board({"5": "SCK", "6": "MOSI", "7": "INT", "8": "+3V3"}, part("R1", 60, 50, "VM"),
+                           part("R2", 61, 50, "GND"))
+        self.assertEqual(export(moved, "--voltage", "VM=24", "--check"), 1, "a moved pin makes the file stale")
+        broken = self.board({"5": "SCK", "4": "MOSI", "1": "INT", "8": "+3V3"})
+        self.assertEqual(export(broken), 1, "SPI1_SCK with SPI2_MOSI breaks the group: no export")
 
     def test_power_pins_and_other_nets_are_never_used(self):
         b = self.board({"8": "VDD", "7": "OSC_IN"}, part("X", 50, 30, "G"))

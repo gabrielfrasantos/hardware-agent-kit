@@ -3,6 +3,7 @@
 
     pins.py assign <board.kicad_pcb> --mcu U301 --needs pin-needs.txt [--out pinmap.txt] [--pin-data pins.csv]
     pins.py check  <board.kicad_pcb> --mcu U301 --needs pin-needs.txt [--pin-data pins.csv]
+    pins.py export <board.kicad_pcb> --mcu U301 --needs pin-needs.txt [--out pin-data/board.json] [--check]
 
 The needs file (from the firmware's requirements; one function per line, # comments):
 
@@ -40,11 +41,18 @@ assign  For every function, the target is the centroid of its net's other pads o
 check   The board's current assignment (MCU pads carrying function nets) against the needs: every function on a
         pin that offers one of its signals, placeholders consistent per group, no signal on two pins. Exit 1 on
         a violation.
+export  The board description for firmware (D41, JSON only): the revision (the board's title block, kept equal to
+        REV by hardware-project's revision.py), the MCU, each function's pin, pad, signal, peripheral, interrupt
+        line and group, and the supply rails with their voltages (from the net class `_<V>V`, else the net name)
+        and the grounds; --voltage NET=V for a rail whose name and class state none (a battery or motor bus).
+        Sorted and without timestamps, so it diffs cleanly. Refused while check fails.
+        --check compares a fresh export with the --out file and exits 1 when they differ (for CI).
 """
 import argparse
 import csv
 import glob
 import itertools
+import json
 import math
 import os
 import re
@@ -354,6 +362,69 @@ def violations(model):
     return out
 
 
+def resolved(model):
+    """{function: (pad, signal)} for the board's current assignment, as check reads it."""
+    out, binds = {}, {}
+    for need in model["needs"]:
+        pad = model["current"].get(need["function"])
+        if pad is None:
+            continue
+        g = binds.setdefault(need["group"], {})
+        ok = [(s, b2) for s, b2 in matches(need, pad) if all(g.get(k, v) == v for k, v in b2.items())]
+        if ok:
+            g.update(ok[0][1])
+            out[need["function"]] = (pad, ok[0][0])
+    return out
+
+
+def peripheral(signal):
+    """SPI1_SCK -> SPI1, ADC1_IN15 -> ADC1, TIM2_CH1 -> TIM2; plain I/O and interrupt lines have none."""
+    if signal == "GPIO" or signal.startswith(("EXTI", "IRQ_")) or IO.match(signal):
+        return None
+    return signal.split("_", 1)[0]
+
+
+def describe(model, board_path, voltages=None):
+    sys.path.insert(0, os.path.join(HERE, "..", "..", "pcb-design-rules", "scripts"))
+    import copper
+    import nets
+    import silk
+    with open(board_path, encoding="utf-8") as f:
+        text = f.read()
+    lookup, _ = copper.class_resolver(os.path.splitext(board_path)[0] + ".kicad_pro")
+    functions = {}
+    groups = {x["function"]: x["group"] for x in model["needs"]}
+    for fn, (pad, sig) in sorted(resolved(model).items()):
+        irq = sig if sig.startswith(("EXTI", "IRQ_")) else None
+        functions[fn] = dict(pin=pad["name"], pad=pad["num"], signal=sig, peripheral=peripheral(sig), interrupt=irq,
+                             group=None if groups.get(fn, "").startswith("_line") else groups.get(fn) or None)
+    rails, grounds = {}, set()
+    for f in model["board"].footprints:
+        for p in f["pads"]:
+            n = base(p["net"])
+            if not n or n.startswith("unconnected-"):
+                continue
+            if nets.is_ground(n):
+                grounds.add(n)
+                continue
+            v = (voltages or {}).get(n)
+            v = v if v is not None else nets.class_voltage(lookup(p["net"]))
+            v = v if v is not None else nets.name_voltage(n)
+            if v is not None:
+                rails[n] = v
+    mcu = model["mcu"]["ref"]
+    m = re.search(r"\(([^)]+)\)", str(model["source"]))
+    return {
+        "board": os.path.splitext(os.path.basename(board_path))[0],
+        "revision": silk.title_rev(text),
+        "mcu": {"ref": mcu, "symbol": m.group(1) if m else None},
+        "functions": functions,
+        "rails": dict(sorted(rails.items())),
+        "grounds": sorted(grounds),
+        "generated_by": "pcb-placement pins.py export",
+    }
+
+
 def current_cost(model):
     return sum(math.dist((p["x"], p["y"]), model["targets"][f]) for f, p in model["current"].items()
                if f in model["targets"])
@@ -403,10 +474,37 @@ def cmd_check(a):
     return 1 if bad else 0
 
 
+def cmd_export(a):
+    model = load(a.board, a.mcu, a.needs, a.pin_data)
+    bad = violations(model)
+    if bad:
+        for v in bad:
+            print("  " + v)
+        print(f"FAIL: {len(bad)} problem(s); fix the pin assignment before exporting")
+        return 1
+    volts = {}
+    for item in a.voltage:
+        net, _, v = item.partition("=")
+        volts[net] = float(v)
+    text = json.dumps(describe(model, a.board, volts), indent=2, sort_keys=False) + "\n"
+    if a.check:
+        old = open(a.out, encoding="utf-8").read() if os.path.exists(a.out) else None
+        if old != text:
+            print(f"FAIL: {a.out} is {'missing' if old is None else 'out of date'}; run pins.py export")
+            return 1
+        print(f"PASS: {a.out} matches the board")
+        return 0
+    os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
+    with open(a.out, "w", encoding="utf-8") as f:
+        f.write(text)
+    print(f"wrote {a.out}: {len(model['needs'])} functions")
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("assign", "check"):
+    for name in ("assign", "check", "export"):
         p = sub.add_parser(name)
         p.add_argument("board")
         p.add_argument("--mcu", required=True, help="the MCU's reference, e.g. U301")
@@ -416,8 +514,13 @@ def main(argv=None):
             p.add_argument("--out", help="write the pin map here")
             p.add_argument("--allow-reserved", action="store_true",
                            help="also use boot-strap and SWD pins (BOOT, SWDIO, SWCLK) for other functions")
+        if name == "export":
+            p.add_argument("--out", default="pin-data/board.json", help="the board description (default: %(default)s)")
+            p.add_argument("--check", action="store_true", help="exit 1 when --out differs from a fresh export")
+            p.add_argument("--voltage", action="append", default=[], metavar="NET=V",
+                           help="a rail's voltage when its name and net class state none (repeat)")
     a = ap.parse_args(argv)
-    return cmd_assign(a) if a.cmd == "assign" else cmd_check(a)
+    return {"assign": cmd_assign, "check": cmd_check, "export": cmd_export}[a.cmd](a)
 
 
 if __name__ == "__main__":

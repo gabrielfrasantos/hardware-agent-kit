@@ -58,6 +58,8 @@ release-please makes the changelog and the version from these titles. It ignores
   Record each change and erratum in `docs/changes.md`.
 - The firmware's pin needs are in `pin-data/pin-needs.txt`.
   `pins.py assign` writes `pin-data/pinmap.txt` after placement. A decision freezes it.
+- `pins.py export` writes `pin-data/board.json`, the board description for firmware (D41).
+  Commit it with each pin or rail change. CI checks it with `--check`.
 
 ## Layout *(shared)*
 
