@@ -66,14 +66,36 @@ checked here. Where your test house publishes its own rules, they win: record th
   (Tag-Connect or a pogo footprint; `mcu-circuit-design` §5).
 - Each supply and ground net has a test point, for the supply check before programming.
 
-## 3. Checklist
+## 3. Programming, serial number, calibration
+
+Write the plan in `docs/production-test.md` (the scaffold writes the template). It names the fixture, the steps,
+the limits and what is written into each board.
+
+- **Access:** the debug connector or land of `mcu-circuit-design` §5: the standard 10-pin 1.27 mm Cortex-M
+  layout, or a Tag-Connect footprint with the same signals. Reset is on it. The fixture or cable reaches it on the
+  probe side.
+- **Image:** program a release build. Its version is in the test record. Verify each board after programming
+  (read-back or checksum).
+- **Hardware ID:** the end-of-line test reads the hardware ID through firmware and compares it with
+  `hardware_id` in `pin-data/board.json` (`mcu-circuit-design` §11). A mismatch fails the board.
+- **Serial number:** one per board, written at end of line. The test record links serial number, board revision,
+  firmware version and test result *(house style)*.
+- **Calibration constants:** measured on the fixture and written to memory that a firmware update does not erase:
+  a reserved flash region, OTP or an external EEPROM. Take the region from the MCU's reference manual.
+  Store a format version and a CRC with the constants. Firmware checks the CRC at start-up. On a bad CRC it uses
+  safe defaults and reports the fault *(house style)*.
+- **Lock last:** read-out protection or a debug lock, if the product needs it, is the last step. It can block a
+  re-test and a re-program: write the unlock or the refurbish path in the plan.
+
+## 4. Checklist
 
 - [ ] Fixture type in `docs/requirements.md` (`HW-MFG-002`), and the test house named.
 - [ ] `testpoints.py check --fixture <type>` passes.
 - [ ] Clearances to tall parts, tooling holes and silkscreen checked by review.
 - [ ] The test house's own rules, where it publishes them, compared and recorded.
+- [ ] `docs/production-test.md`: access, image and verify, hardware-ID check, serial number, calibration storage and CRC, lock step.
 
-## 4. References
+## 5. References
 
 - **[TC-ICT]** Test Coach Corporation, *DFT Guidelines: "DFT" for CAD Layout*, Rev 1.02 (bed-of-nails fixtures).
   Sections cited by title.

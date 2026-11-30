@@ -270,6 +270,8 @@ Status H3 (2026-11-30): built in embedded-agent-kit (embedded-pro/embedded-agent
 
 Status I1 (2026-11-30): built. Skill `production-test` (core bundle), `scripts/testpoints.py check --fixture` (coverage, size, spacing, edge and part clearance per fixture). The example board fails `programming` (no supply test points) and `flying-probe` (RF_IN pads under 10 mil); not gated in CI until it gets test points.
 
+Status I2 (2026-11-30): built. `production-test` §3 (access, image and verify, hardware-ID check, serial number, calibration storage with version and CRC, lock last); `templates/docs/production-test.md` (fixture, steps P1–P8, data written, records, lock and re-test); the example's plan names its TC2030 land J701. Phase I done.
+
 ### Phase J: compliance and budgets
 
 | # | Item | Deliverable | Done when |
