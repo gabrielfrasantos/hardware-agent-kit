@@ -44,7 +44,8 @@ check   The board's current assignment (MCU pads carrying function nets) against
 export  The board description for firmware (D41, JSON only): the revision (the board's title block, kept equal to
         REV by hardware-project's revision.py), the MCU, each function's pin, pad, signal, peripheral, interrupt
         line and group, and the supply rails with their voltages (from the net class `_<V>V`, else the net name)
-        and the grounds; --voltage NET=V for a rail whose name and class state none (a battery or motor bus).
+        and the grounds; --voltage NET=V for a rail whose name and class state none (a battery or motor bus);
+        --hw-id CODE for the hardware revision code firmware reads (mcu-circuit-design §11).
         Sorted and without timestamps, so it diffs cleanly. Refused while check fails.
         --check compares a fresh export with the --out file and exits 1 when they differ (for CI).
 """
@@ -384,7 +385,7 @@ def peripheral(signal):
     return signal.split("_", 1)[0]
 
 
-def describe(model, board_path, voltages=None):
+def describe(model, board_path, voltages=None, hw_id=None):
     sys.path.insert(0, os.path.join(HERE, "..", "..", "pcb-design-rules", "scripts"))
     import copper
     import nets
@@ -417,6 +418,7 @@ def describe(model, board_path, voltages=None):
     return {
         "board": os.path.splitext(os.path.basename(board_path))[0],
         "revision": silk.title_rev(text),
+        "hardware_id": hw_id,
         "mcu": {"ref": mcu, "symbol": m.group(1) if m else None},
         "functions": functions,
         "rails": dict(sorted(rails.items())),
@@ -486,7 +488,8 @@ def cmd_export(a):
     for item in a.voltage:
         net, _, v = item.partition("=")
         volts[net] = float(v)
-    text = json.dumps(describe(model, a.board, volts), indent=2, sort_keys=False) + "\n"
+    hw_id = int(a.hw_id) if a.hw_id is not None and a.hw_id.isdigit() else a.hw_id
+    text = json.dumps(describe(model, a.board, volts, hw_id), indent=2, sort_keys=False) + "\n"
     if a.check:
         old = open(a.out, encoding="utf-8").read() if os.path.exists(a.out) else None
         if old != text:
@@ -519,6 +522,7 @@ def main(argv=None):
             p.add_argument("--check", action="store_true", help="exit 1 when --out differs from a fresh export")
             p.add_argument("--voltage", action="append", default=[], metavar="NET=V",
                            help="a rail's voltage when its name and net class state none (repeat)")
+            p.add_argument("--hw-id", help="the hardware revision code firmware reads (straps or ADC ladder)")
     a = ap.parse_args(argv)
     return {"assign": cmd_assign, "check": cmd_check, "export": cmd_export}[a.cmd](a)
 

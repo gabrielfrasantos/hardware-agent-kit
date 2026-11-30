@@ -1,6 +1,7 @@
 {
   "board": "stepper-ble",
   "revision": "A",
+  "hardware_id": null,
   "mcu": {
     "ref": "U401",
     "symbol": "MCU_ST_STM32WB:STM32WB55CGUx"
