@@ -61,7 +61,8 @@ The CI job `example-board` runs these. Results on 2026-11-22, KiCad 10.0.8:
 | `library_check.py` | PASS (no pin without pad, no pad without pin, every BOM part with LCSC and MPN) |
 | `pcb_rules.py check --allow-unrouted --gate zone_islands=2` | PASS: 0 shorts, 0 clearance, 0 below fab minimum, 0 DRC errors, schematic parity 0 errors; soft: `gnd_via_max_distance_mm` (no vias yet) |
 | `netclasses.py check` | PASS |
-| `silk.py check` | PASS; KiCad DRC reports no silkscreen findings |
+| `silk.py check` | PASS: references and the revision text `Rev ${REVISION}` (D40); no logo yet (a note). KiCad DRC's silkscreen result predates the revision text (2026-11-22) |
+| `revision.py check` | PASS: revision A in every sheet, the board title block and the silkscreen (2026-11-30) |
 | `place.py gate --enforce --baseline` | valid, ratios 1.00; assembly spacing 0; ratsnest 1475 mm, 231 crossings |
 | `pins.py check --mcu U401` | PASS, 21 of 21 functions |
 | `trace.py` | PASS, 26 requirements, 27 decisions |

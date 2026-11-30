@@ -15,6 +15,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import jlc_stock  # noqa: E402
 import project  # noqa: E402
+import revision  # noqa: E402
 import scaffold  # noqa: E402
 import trace  # noqa: E402
 
@@ -340,6 +341,70 @@ class Assembly(unittest.TestCase):
         finally:
             E.STAGE_DIR, E.PCB_FILE = saved
             E.FAILED.clear()
+
+
+PCB = """(kicad_pcb
+\t(version 20260206)
+\t(generator "pcbnew")
+\t(layers
+\t\t(0 "F.Cu" signal)
+\t\t(5 "F.SilkS" user)
+\t\t(25 "Edge.Cuts" user)
+\t)
+\t(gr_rect (start 0 0) (end 40 30) (layer "Edge.Cuts"))
+)
+"""
+
+
+class Revision(unittest.TestCase):
+    def repo(self, rev="B"):
+        d = pathlib.Path(tempfile.mkdtemp())
+        (d / "scripts" / "schgen").mkdir(parents=True)
+        (d / "scripts" / "schgen" / "config.py").write_text(f'DATE, REV, COMPANY = "2026-11-30", "{rev}", "acme"\n')
+        hw = d / "hardware" / "b1"
+        hw.mkdir(parents=True)
+        (hw / "b1.kicad_pro").write_text("{}")
+        (hw / "b1.kicad_sch").write_text(f'(kicad_sch\n\t(title_block\n\t\t(title "b1")\n\t\t(rev "{rev}")\n\t)\n)\n')
+        (hw / "b1.kicad_pcb").write_text(PCB)
+        subprocess.run(["git", "init", "-q"], cwd=d, check=True)
+        subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "x"],
+                       cwd=d, check=True)
+        return d
+
+    def test_apply_then_check_and_tag(self):
+        d = self.repo()
+        errors = revision.check(d, "b1")
+        self.assertEqual(len(errors), 2, errors)                       # board title block and silkscreen text
+        self.assertEqual(revision.apply(d, "b1"), ("B", True))
+        self.assertEqual(revision.apply(d, "b1"), ("B", False), "a second apply adds no second text")
+        self.assertEqual(revision.check(d, "b1"), [])
+        self.assertEqual(revision.expected_tag("b1", "B"), "b1-vB")
+        self.assertIn("expected 'b1-vB'", revision.check(d, "b1", "b1-vA")[0])
+        subprocess.run(["git", "tag", "b1-vA"], cwd=d, check=True)
+        self.assertEqual(len(revision.check(d, "b1")), 1, "a wrong tag on HEAD fails")
+
+    def test_one_rev_drives_everything(self):
+        d = self.repo()
+        revision.apply(d, "b1")
+        cfg = d / "scripts" / "schgen" / "config.py"
+        cfg.write_text(cfg.read_text().replace('"B"', '"C"'))
+        errors = revision.check(d, "b1")
+        self.assertTrue(any("b1.kicad_sch" in e for e in errors) and any("b1.kicad_pcb" in e for e in errors), errors)
+        revision.apply(d, "b1")
+        pcb = (d / "hardware" / "b1" / "b1.kicad_pcb").read_text()
+        self.assertIn('(rev "C")', pcb)
+        self.assertEqual(pcb.count("${REVISION}"), 1, "the silk text follows the title block, not a literal")
+
+    def test_release_version(self):
+        sys.argv = ["export_release.py"]
+        d = self.repo()
+        import export_release as E
+        with self.assertRaises(SystemExit):
+            E.release_version(d, "b1")                                 # board not yet revised
+        revision.apply(d, "b1")
+        self.assertEqual(E.release_version(d, "b1"), "vB")
+        with self.assertRaises(SystemExit):
+            E.release_version(d, "b1", "v1.0")
 
 
 if __name__ == "__main__":

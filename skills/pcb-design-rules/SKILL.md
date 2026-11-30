@@ -164,7 +164,11 @@ Installing from the PPA by hand (`ppa:kicad/kicad-10.0-releases`) also works, wi
 Expect red CI while routing is in progress. Unconnected items, dangling tracks and quality gates fail until the layout is finished. Use `--allow-unrouted` on work-in-progress branches if the team wants that. Shorts and clearance still fail.
 
 ### 2.6 Silkscreen (`silk.py`)
-The silkscreen carries the **references and nothing else**: no values, no free text, no second copy of the reference. Footprint outlines and polarity marks stay. Every reference must be readable:
+The silkscreen carries the **references, one revision text and one logo**, and nothing else (D40, house style): no values, no other free text, no second copy of the reference. Footprint outlines and polarity marks stay.
+- **Revision text:** one board-level text with `${REVISION}` (KiCad fills it from the board's title block), or the title block's revision written out. `hardware-project`'s `revision.py apply` writes `REV` into the title block and adds `Rev ${REVISION}`. It must sit inside the board, clear of pads, silkscreen lines and references, at the fab's minimum size.
+- **Logo:** one footprint with silkscreen graphics and no pads (its reference may stay hidden). More than one is a finding. None is a note; `check --require-logo` makes it a finding.
+
+Every reference must be readable:
 - at the fab's minimum text height and stroke (JLCPCB 1.0 / 0.15 mm, from the profile);
 - clear of every pad by the fab's silk-to-pad distance (JLCPCB 0.15 mm);
 - off every silkscreen line and every other reference by KiCad's silk clearance (0.15 mm), and inside the board.
