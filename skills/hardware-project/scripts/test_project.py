@@ -197,7 +197,8 @@ class Scaffold(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("no AGENTS.md", out)
         for f in (".gitignore", "README.md", "PROJECT_CONTEXT.md",
-                  "docs/requirements.md", "docs/plan.md", "pin-data/pin-needs.txt", "scripts/schgen/config.py"):
+                  "docs/requirements.md", "docs/plan.md", "docs/production-test.md", "pin-data/pin-needs.txt",
+                  "scripts/schgen/config.py"):
             self.assertTrue((d / f).exists(), f)
         self.assertEqual(json.loads((d / "hardware/motor-ctl/motor-ctl.kicad_pro").read_text())["meta"]["filename"],
                          "motor-ctl.kicad_pro")
