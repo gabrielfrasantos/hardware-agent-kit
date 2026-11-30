@@ -1,6 +1,6 @@
 # stepper-ble — Agent Rules
 
-<!-- hw-shared:begin 0.1.0 sha256:2de652f5ad5d3bcd -->
+<!-- hw-shared:begin 0.1.0 sha256:67f04004dc2bf85f -->
 Canonical rules for Claude, Copilot and sub-agents on a KiCad board repository. Sections marked *(shared)* come from
 gabrielfrasantos/hardware-agent-kit: edit them there, not here. *(repo)* sections belong to this repository.
 *Exceptions* overrides a shared rule.
@@ -92,6 +92,7 @@ Load the skill before the work, when it is installed:
 | Board from schematic, placement, MCU pin assignment | `pcb-placement` |
 | Autorouting of non-critical nets | `pcb-routing` |
 | A vendor's layout block (RF, NFC, power stage) from `reference/` | `reference-block` |
+| Test points and fixture access for production test | `production-test` |
 | MCU support circuits: supplies, decoupling, clocks, debug, GPIO, ESD | `mcu-circuit-design` |
 | Input protection, rails, bridges, gate drive, current sense | `power-circuit-design` |
 | Op-amps, references, ADC drive, sensors | `analog-circuit-design` |

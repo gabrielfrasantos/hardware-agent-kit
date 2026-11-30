@@ -1,6 +1,6 @@
 # Design: from rules library to workflow and generation
 
-Status: agreed 2026-11-20 (design session, decisions D1–D30 below; D31–D41 since, §8; what is missing, §9; coverage plan, §10). This file is the plan the skills and tools are built
+Status: agreed 2026-11-20 (design session, decisions D1–D30 below; D31–D42 since, §8; what is missing, §9; coverage plan, §10). This file is the plan the skills and tools are built
 against. Change it with a new decision, not silently. Since D38 the plugin is a kit; older sections keep the word "plugin" as written.
 
 ## 1. Goal
@@ -106,6 +106,7 @@ The audit (`docs/research/best-practices-audit.md`) checked the skills against p
 | D39 Writing style | Agent-facing text (rules, agent, skill descriptions, then skill bodies) follows the kit's *Behaviour* rule: terse, ASD-STE100, sentences ≤ 20 words in procedures and ≤ 25 in descriptions. Skill descriptions ≤ about 40 words. Sourced numbers and citations are kept; a rewrite never drops a source. Skill bodies are rewritten in later PRs, one group at a time. |
 | D40 Silkscreen content | **Amends the silkscreen rule** (`pcb-design-rules` §2.6, references only). The silkscreen also carries the board revision (from `REV`) and one logo. `silk.py` accepts exactly one revision text and one logo graphic besides the references; any other free text stays a finding. Owner's decision (2026-11-30). |
 | D41 Board description format | The board description for firmware is **JSON only** (`pin-data/board.json`). No generated C or C++ header: firmware generates its own from the JSON if it needs one. Owner's decision (2026-11-30). |
+| D42 Production test fixtures | The kit supports three fixture types: bed of nails, flying probe and programming pads only. Each board chooses one in `HW-MFG-002`; `production-test`'s `testpoints.py` applies that type's rules. The rules come from one test house's published guidelines (Test Coach, bed-of-nails Rev 1.02 and flying-probe Rev C), labelled as such; IPC-9252 is not checked. Owner's decision (2026-11-30). |
 
 Built from the audit's gaps, in a separate PR: JLCPCB package-pair assembly spacing, edge keep-outs, fiducials and orientation in the placement gate; a footprint-vs-LCSC-package check; BOM lifecycle in `jlc_stock.py`.
 
@@ -264,6 +265,8 @@ Status H2 (2026-11-30): built. `mcu-circuit-design` §11 *Hardware revision ID* 
 |---|---|---|---|
 | I1 | Test points and fixture access | New skill `production-test`. `checks.py test_points` grows from supply nets to each net that the production test plan lists: probe pad size, pitch and side for the chosen fixture type, from the fab's or fixture maker's published rules. | the check finds a planted missing test point and a too-small pad |
 | I2 | Programming and calibration | The skill's programming section: debug access (pads or a Tag-Connect footprint), how serial number and calibration constants reach the device and where they are stored. Template `docs/production-test.md`: end-of-line steps, limits, fixture, firmware image. | the template scaffolds; the example board's file names its programming access |
+
+Status I1 (2026-11-30): built. Skill `production-test` (core bundle), `scripts/testpoints.py check --fixture` (coverage, size, spacing, edge and part clearance per fixture). The example board fails `programming` (no supply test points) and `flying-probe` (RF_IN pads under 10 mil); not gated in CI until it gets test points.
 
 ### Phase J: compliance and budgets
 
