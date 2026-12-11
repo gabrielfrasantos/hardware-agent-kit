@@ -1,6 +1,6 @@
 ---
 name: rf-layout
-description: Design or review the schematic and PCB layout of 2.4 GHz radios (BLE, 802.15.4/Thread/Zigbee, Wi-Fi) on any wireless MCU or module, covering 50 Ω lines, matching, antennas, supplies, crystals, coexistence, certification and their pitfalls.
+description: Design or review the schematic and PCB layout of 2.4 GHz radios (BLE, 802.15.4/Thread/Zigbee, Wi-Fi) on any wireless MCU or module, covering 50 Ω lines, matching, antennas, supplies, crystals, coexistence, certification and their pitfalls; also printed NFC coils.
 ---
 
 # RF layout for 2.4 GHz radios (BLE, 802.15.4, Wi-Fi)
@@ -59,6 +59,7 @@ Companions: `mcu-circuit-design` (crystal maths, decoupling), `high-speed-digita
     - gap to the top-layer ground smaller than the substrate height;
     - ground pour wider than the gap;
     - width and gap constant.
+- **Calculator:** `scripts/gcpw.py` (§13) gives Z0 or the 50 Ω width on a fab profile's stack-up. Confirm with the fab's own calculator.
 - **2-layer boards:**
   - ST recommends a 0.8–1.0 mm board, so a 50 Ω line has a reasonable width [AN5165].
   - On 2 layers the 50 Ω trace is wide, typically over 20 mil [ESP-PCB]. Infineon tabulates widths from 65 mil on a 60 mil board down to 33 mil on a 20 mil board [AN91445].
@@ -293,7 +294,7 @@ Companions: `mcu-circuit-design` (crystal maths, decoupling), `high-speed-digita
 ## 12. Done checklist
 
 - [ ] Module vs chip-down decided; certification path and test budget known.
-- [ ] Stack-up copies the reference thickness and top-to-L2 distance; 50 Ω GCPW verified with the fab's calculator.
+- [ ] Stack-up copies the reference thickness and top-to-L2 distance; 50 Ω GCPW from `gcpw.py`, verified with the fab's calculator.
 - [ ] RF path copied geometrically: pad and part sizes, trace from the pin, ground vias per shunt part, direction marks.
 - [ ] RF line: outer layer, no vias, stubs or test points, smooth bends, 1–1.3 mm via fence, nothing underneath.
 - [ ] Antenna: corner or edge per the maker; keep-out on all layers; ground size per the maker; enclosure clearances met.
@@ -304,7 +305,25 @@ Companions: `mcu-circuit-design` (crystal maths, decoupling), `high-speed-digita
 - [ ] Coexistence isolation budget (if Wi-Fi, cellular or a second radio is present).
 - [ ] Tuning and range test in the final enclosure, in the use position.
 
-## 13. References
+## 13. Scripts
+
+In `scripts/`, tested by `test_rf.py` (known answers, no KiCad needed). Run them from the synced copy, `.claude/skills/rf-layout/scripts/`.
+
+- **`gcpw.py`**: grounded coplanar waveguide, conformal mapping with a lower ground (Wadell 1991 §3.4; Simons 2001 §2.4) and Gupta's thickness correction.
+  - `--fab jlcpcb --stackup JLC04161H-7628 --width 0.3 --gap 0.2`: Z0, e_eff, λg at `--freq`, fab-tolerance corners.
+  - Without `--width`: the 50 Ω width per gap (`--z0` sets the target). `--ref l3`: L2 cut out under the line.
+  - `--h --er --t`: a stack-up not in a profile. Self-check: ST's MLPF-WB55 output line (DS12804 Fig. 13/14) within 3 Ω of 50.
+- **`coil.py`**: printed coils (NFC 13.56 MHz, wireless charging). Two closed-form methods must agree within 5 %, or the script exits 1.
+  - `round --outer --turns --track --gap [--layers 2 --distance D]`: rings (Maxwell; Grover 1946) against Mohan's current sheet (IEEE JSSC 1999).
+  - `rect --width --height ...`: Greenhouse (1974) against modified Wheeler (Mohan 1999).
+  - `--c 48.5p` prints f0; without it, the C that tunes to `--f`. C is everything across the coil: tag, external caps, pads.
+  - `--footprint X.kicad_mod` (round, two layers): arcs on F.Cu and B.Cu as a net tie, two plated holes, gap checks against `--clear`. It writes nothing when a check fails.
+- **`peec.py`**: a field solver for when nearby copper matters (planes, a battery, a second coil). Straight filaments, loop analysis, numpy; inductance and resistance, no capacitance.
+  - Build a `Network()`: `track()` for copper, `sheet()` for a plane as a cell mask, `port()` per terminal pair; `solve(f)` returns Z.
+  - Known answers in `test_rf.py`: coaxial rings, a shorted ring, a ring over a plane (its image), a rectangle (Rosa 1908).
+- A copied coil that is changed (outline, turns, stack-up) needs L and f0 for both, the vendor's and ours (`reference-block` §1).
+
+## 14. References
 
 - **[AN5165]** ST, *How to develop RF hardware using STM32WB MCUs*.
 - **[AN5948]** ST, *How to develop RF hardware using STM32WBA MCUs*.

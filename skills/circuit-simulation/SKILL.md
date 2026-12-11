@@ -44,9 +44,9 @@ Deliverables: a **reproducible simulation suite** next to the KiCad project, and
 simulation/
 ├── README.md            # requirements, how to run, file table
 ├── REPORT.md            # findings, proposed changes, plots (the deliverable)
-├── kicad_values.py      # parse *.kicad_sch -> {ref: value}, skips DNP, parses 4k7 / 2.2u 50V / 15m 1%
+├── kicad_values.py      # this skill's scripts/kicad_values.py: *.kicad_sch -> {ref: value}, DNP, PROPOSED
 ├── <design>_netlist.py  # builds the netlist from values + PROPOSED + keyword options (load, Cload, mode)
-├── spice.py             # ngspice batch driver, wrdata reader, loop-gain + margin helpers, op-point check
+├── spice.py             # this skill's scripts/spice.py: ngspice batch driver, wrdata reader, margins()
 ├── loop.py              # loop gain at the chosen break point
 ├── corners.py           # corner list + parallel evaluation
 ├── sweep.py             # full stability matrices (as drawn vs proposed) -> results/*.csv
@@ -56,6 +56,18 @@ simulation/
 ├── results/  plots/     # committed outputs
 └── work/                # raw output, gitignored
 ```
+
+Two of these ship in this skill's `scripts/` (tested in `test_simulation.py`). Import them from the synced copy; do not copy them:
+
+```python
+import sys
+sys.path.insert(0, ".claude/skills/circuit-simulation/scripts")
+from kicad_values import Design   # Design("hardware/board", proposed={...}).get("R12")
+import spice                      # spice.run(name, netlist, vectors, "ac dec 50 10 10meg", work=..., models=...)
+```
+
+- `kicad_values.py`: values from every `*.kicad_sch` in a folder. One entry per instance reference. Reads 10k, 4k7, 2R2, 15m 1 %, 2.2u 50V (IEC 60062 RKM code: the letter is the decimal point). `get()` raises on a DNP part or a non-numeric value. `python3 kicad_values.py <folder> [REF…]` prints the table.
+- `spice.py`: `run()` writes the netlist and a `.control` block, runs `ngspice -b` in `work/<name>/` and returns numpy arrays; AC vectors are complex. `pspice=True` sets `ngbehavior=ps` for PSpice vendor models (§4). `margins(f, T)` gives crossover, phase margin and gain margin of a loop gain.
 
 ## 3. Workflow
 
