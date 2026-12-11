@@ -1,0 +1,33 @@
+{
+  "name": "jlcpcb-pcba",
+  "title": "JLCPCB PCB assembly fees (USD), Economic and Standard PCBA",
+  "fetched": "2026-12-11",
+  "sources": [
+    "https://jlcpcb.com/help/article/pcb-assembly-price (fee table, page 'Last updated on Oct 22, 2026')"
+  ],
+  "notes": [
+    "The fee table does not say that feeder loading is charged once per part type. jlc_cost.py counts it once per LCSC number: rule of thumb, one feeder per part type.",
+    "Preferred extended parts: JLCPCB's parts API flags them (preferredComponentFlag). The fee table does not mention them. jlc_cost.py counts them without the loading fee (rule of thumb, not on the price page); --preferred-pays counts the fee.",
+    "Attrition: not on the price page. 10 % is the default, as in jlc_stock.py (rule of thumb).",
+    "The page notes that prices may vary slightly with exchange rates.",
+    "Not modelled: X-ray inspection, large boards (over 650 cm2), panels of several designs, Standard PCBA's packing, handling, single-board surcharge and fixture fees."
+  ],
+  "economic": {
+    "setup": 8.18,
+    "stencil": 1.53,
+    "feeder_loading": 3.07,
+    "feeder_loading_applies_to": "extended",
+    "smt_joint": [[100000, 0.0016]],
+    "manual_joint": [[10000, 0.0164], [30000, 0.015], [100000, 0.012]],
+    "hand_soldering_labor": 3.58
+  },
+  "standard": {
+    "setup": {"1": 25.56, "2": 51.12},
+    "stencil": {"1": 8.21, "2": 16.42},
+    "feeder_loading": 1.53,
+    "feeder_loading_applies_to": "all",
+    "smt_joint": [[50000, 0.0016], [100000, 0.0013], [1000000, 0.0012]],
+    "manual_joint": [[10000, 0.0164], [30000, 0.015], [100000, 0.012]],
+    "hand_soldering_labor": 3.58
+  }
+}
