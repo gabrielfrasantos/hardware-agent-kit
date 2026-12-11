@@ -1,6 +1,6 @@
 # Design: from rules library to workflow and generation
 
-Status: agreed 2026-11-20 (design session, decisions D1–D30 below; D31–D42 since, §8; what is missing, §9; coverage plan, §10). This file is the plan the skills and tools are built
+Status: agreed 2026-11-20 (design session, decisions D1–D30 below; D31–D43 since, §8; what is missing, §9; coverage plan, §10). This file is the plan the skills and tools are built
 against. Change it with a new decision, not silently. Since D38 the plugin is a kit; older sections keep the word "plugin" as written.
 
 ## 1. Goal
@@ -107,6 +107,7 @@ The audit (`docs/research/best-practices-audit.md`) checked the skills against p
 | D40 Silkscreen content | **Amends the silkscreen rule** (`pcb-design-rules` §2.6, references only). The silkscreen also carries the board revision (from `REV`) and one logo. `silk.py` accepts exactly one revision text and one logo graphic besides the references; any other free text stays a finding. Owner's decision (2026-11-30). |
 | D41 Board description format | The board description for firmware is **JSON only** (`pin-data/board.json`). No generated C or C++ header: firmware generates its own from the JSON if it needs one. Owner's decision (2026-11-30). |
 | D42 Production test fixtures | The kit supports three fixture types: bed of nails, flying probe and programming pads only. Each board chooses one in `HW-MFG-002`; `production-test`'s `testpoints.py` applies that type's rules. The rules come from one test house's published guidelines (Test Coach, bed-of-nails Rev 1.02 and flying-probe Rev C), labelled as such; IPC-9252 is not checked. Owner's decision (2026-11-30). |
+| D43 Board A's generic tools | Seven tools proven on board A move into the skills; board A drops its copies as it adopts them (§7). `hardware-project`: `jlc_cost.py` (JLCPCB assembly cost from the BOM and the board's solder joints; the fee table in `profiles/jlcpcb_pcba.json` with its source and date; what the fee page does not state is labelled a rule of thumb) and `passive_catalog.py` (resistors and capacitors to JLCPCB parts, basic first). `circuit-simulation`: `kicad_values.py` and `spice.py`, the helpers every suite copied. `rf-layout`: `gcpw.py` (Z0 and width on a profile's stack-up), `coil.py` and `peec.py` (printed coils: two closed-form methods that must agree, and a field solver gated by known-answer tests). They read KiCad files as text (D22) and import only `pcb-design-rules` (D13). Owner's decision (2026-12-11). |
 
 Built from the audit's gaps, in a separate PR: JLCPCB package-pair assembly spacing, edge keep-outs, fiducials and orientation in the placement gate; a footprint-vs-LCSC-package check; BOM lifecycle in `jlc_stock.py`.
 

@@ -37,7 +37,7 @@ itself and is not added in cloud sessions. Plain files work everywhere (D38).
 
 | Bundle | Skill | Covers |
 |---|---|---|
-| `core` | [`hardware-project`](skills/hardware-project/SKILL.md) | Scaffold, requirements traced to firmware, decisions, gates, review/BOM/stock/fab/release exports, visual diffs |
+| `core` | [`hardware-project`](skills/hardware-project/SKILL.md) | Scaffold, requirements traced to firmware, decisions, gates, review/BOM/stock/fab/release exports, JLCPCB assembly cost, visual diffs |
 | | [`design-review`](skills/design-review/SKILL.md) | Every scripted check in one findings file, for the `board-reviewer` agent |
 | | [`schematic-capture`](skills/schematic-capture/SKILL.md) | Schematic as Python, deterministic build, netlist-against-intent checks |
 | | [`pcb-design-rules`](skills/pcb-design-rules/SKILL.md) | Fab rules (JLCPCB, Seeed), teardrops, stack-up, shorts, geometry, copper, silk gates |
@@ -51,7 +51,7 @@ itself and is not added in cloud sessions. Plain files work everywhere (D38).
 | | [`analog-circuit-design`](skills/analog-circuit-design/SKILL.md) | Op-amps, references, ADC drive, sensor front ends |
 | | [`circuit-simulation`](skills/circuit-simulation/SKILL.md) | ngspice + Python suite: stability, corners, transients, report |
 | `layout` | [`power-pcb-layout`](skills/power-pcb-layout/SKILL.md) | Hot loops, gate drive, high-current copper, Kelvin sense, isolation |
-| | [`rf-layout`](skills/rf-layout/SKILL.md) | 2.4 GHz radios: 50 Ω lines, matching, antennas, certification |
+| | [`rf-layout`](skills/rf-layout/SKILL.md) | 2.4 GHz radios: 50 Ω lines, matching, antennas, certification; GCPW and NFC coil calculators |
 | | [`high-speed-digital-layout`](skills/high-speed-digital-layout/SKILL.md) | QSPI, SDRAM, DDR, SD/eMMC, displays, cameras, clocks |
 | | [`interface-layout`](skills/interface-layout/SKILL.md) | USB, USB-C/PD, CAN, RS-485, Ethernet, connector ESD, shielding |
 
