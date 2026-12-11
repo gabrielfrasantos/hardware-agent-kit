@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/gabrielfrasantos/hardware-agent-kit/compare/v0.2.0...v0.3.0) (2026-12-11)
+
+
+### Features
+
+* JLCPCB cost, simulation helpers and RF calculators from board A ([#49](https://github.com/gabrielfrasantos/hardware-agent-kit/issues/49)) ([d5c0868](https://github.com/gabrielfrasantos/hardware-agent-kit/commit/d5c08687c20eac342a4153fcd9e9874d2394a0b1))
+
 ## [0.2.0](https://github.com/gabrielfrasantos/hardware-agent-kit/compare/v0.1.0...v0.2.0) (2026-11-30)
 
 
