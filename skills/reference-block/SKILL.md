@@ -25,7 +25,7 @@ Copy where the layout itself is the design and the vendor measured it:
 | Block | Why copy |
 |---|---|
 | RF path: balun or IPD, match, antenna, the MCU's RF and SMPS parts, crystals | the match values only hold for that copper, that stack-up and that antenna; the vendor tuned and often certified it. ST: copy the reference design exactly, with the same stack-up [AN5165 §6.9] (`rf-layout`) |
-| NFC or wireless-charging coil with its tuning | inductance and resonance come from the copper geometry |
+| NFC or wireless-charging coil with its tuning | inductance and resonance come from the copper geometry; a changed coil needs both computed (`rf-layout` §13, `coil.py`) |
 | Fast power loops: gate driver, FETs, shunts and HF bypass | loop inductance, Kelvin taps and thermal copper are layout (`power-pcb-layout` §3) |
 | A converter whose datasheet layout is the only one the vendor supports | the vendor's validation covers that layout only |
 
