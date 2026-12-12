@@ -82,6 +82,13 @@ class Trace(unittest.TestCase):
         d = self.repo("| HW-PWR-001 | a | D-001 | R |\n", "| D-001 | x | y | Superseded by D-002 |\n| D-002 | x | y | z |\n")
         self.assertTrue(any("superseded by D-002" in w for w in trace.check(d)["warnings"]))
 
+    def test_long_decision_row_warns(self):
+        long_row = "| D-001 | " + "word " * 81 + "| y | z. **Superseded by D-002 (2026-12-12).** |\n"
+        d = self.repo("| HW-PWR-001 | a | D-002 | R |\n", long_row + "| D-002 | x | y | z |\n")
+        warnings = trace.check(d)["warnings"]
+        self.assertTrue(any("D-001 has 83 words (limit 80" in w for w in warnings), warnings)
+        self.assertFalse(any("D-002 has" in w for w in warnings))
+
     def test_missing_inputs_fail(self):
         missing = pathlib.Path(tempfile.mkdtemp()) / "not-a-repo"
         code, out = quiet(trace.main, ["--root", str(missing)])
