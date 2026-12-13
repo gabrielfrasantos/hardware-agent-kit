@@ -14,10 +14,11 @@ KiCad 10 has Tools > Cleanup Tracks & Vias in the GUI only; kicad-cli has no cle
                     or its corner slides along the corner's other track, so every angle stays as it was. A run
                     that ends on a via does not move. A move is refused if it brings copper closer to another net
                     than the larger net-class clearance of the two, unless that copper was already as close.
-Locked tracks and vias are never changed. A zone with no fill on a layer counts as copper over its whole outline
-there, so a via that waits for a refill is kept. Teardrops count as no copper: a refill draws them again from the
-tracks and pads, so they add no connection of their own, and a stale one would keep a dead stub. Zone fills are not
-recomputed: refill afterwards (B in KiCad, or kicad-cli pcb drc --refill-zones --save-board) and run DRC.
+Locked tracks and vias, and arcs, are never changed; arcs count as copper. A zone with no fill on a layer counts as
+copper over its whole outline there, so a via that waits for a refill is kept. Teardrops count as no copper: a refill
+draws them again from the tracks and pads, so they add no connection of their own, and a stale one would keep a dead
+stub. Zone fills are not recomputed: refill afterwards (B in KiCad, or kicad-cli pcb drc --refill-zones
+--save-board) and run DRC.
 """
 import math
 import re
@@ -54,6 +55,25 @@ def _cross(a, b):
 def _unit(v):
     n = math.hypot(*v)
     return (v[0] / n, v[1] / n) if n > 0 else (0.0, 0.0)
+
+
+def _arc_points(a, m, b, step=math.radians(10)):
+    """Points along the arc from a through m to b, at most step apart in angle."""
+    d = 2 * (a[0] * (m[1] - b[1]) + m[0] * (b[1] - a[1]) + b[0] * (a[1] - m[1]))
+    if abs(d) < 1e-12:
+        return [a, b]
+    sq = [p[0] ** 2 + p[1] ** 2 for p in (a, m, b)]
+    cx = (sq[0] * (m[1] - b[1]) + sq[1] * (b[1] - a[1]) + sq[2] * (a[1] - m[1])) / d
+    cy = (sq[0] * (b[0] - m[0]) + sq[1] * (a[0] - b[0]) + sq[2] * (m[0] - a[0])) / d
+    r = math.dist(a, (cx, cy))
+    ang = [math.atan2(p[1] - cy, p[0] - cx) for p in (a, m, b)]
+    sweep = (ang[2] - ang[0]) % (2 * math.pi)
+    if (ang[1] - ang[0]) % (2 * math.pi) > sweep:      # the arc goes the other way round
+        sweep -= 2 * math.pi
+    n = max(2, math.ceil(abs(sweep) / step - 1e-3))
+    pts = [(cx + r * math.cos(ang[0] + sweep * i / n), cy + r * math.sin(ang[0] + sweep * i / n)) for i in range(n + 1)]
+    pts[0], pts[-1] = a, b
+    return pts
 
 
 def _key(x, y):
@@ -94,7 +114,7 @@ class Model:
         self.segs, self.vias = [], []
         fills, outlines = defaultdict(list), defaultdict(list)
         for kind, s, e in copper._blocks(text, 0, len(text)):
-            if kind not in ("segment", "via", "zone"):
+            if kind not in ("segment", "arc", "via", "zone"):
                 continue
             n = parse_sexpr(text[s:e])
             if kind == "segment":
@@ -102,6 +122,12 @@ class Model:
                 self.segs.append(dict(x1=float(st[1]), y1=float(st[2]), x2=float(en[1]), y2=float(en[2]),
                                       w=float(child(n, "width")[1]), layer=child(n, "layer")[1], net=b._net(n),
                                       locked=is_locked(n), span=(s, e), alive=True, moved=False))
+            elif kind == "arc":     # fixed copper: locked pieces along the arc, never written
+                pts = _arc_points(*(tuple(map(float, child(n, k)[1:3])) for k in ("start", "mid", "end")))
+                for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
+                    self.segs.append(dict(x1=x1, y1=y1, x2=x2, y2=y2, w=float(child(n, "width")[1]),
+                                          layer=child(n, "layer")[1], net=b._net(n), locked=True, arc=True,
+                                          span=(s, e), alive=True, moved=False))
             elif kind == "via":
                 at, lays = child(n, "at"), child(n, "layers")
                 self.vias.append(dict(x=float(at[1]), y=float(at[2]), d=float(child(n, "size")[1]), net=b._net(n),
@@ -364,7 +390,7 @@ def _jogs(m):
     parallel and pointing away from each other (a Z-step)."""
     out = []
     for j in m.segs:
-        if not j["alive"]:
+        if not j["alive"] or j.get("arc"):
             continue
         L = math.hypot(j["x2"] - j["x1"], j["y2"] - j["y1"])
         if L <= 1e-6 or L >= JOG_MM:

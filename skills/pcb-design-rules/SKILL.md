@@ -210,7 +210,7 @@ KiCad 10 has *Tools → Cleanup Tracks & Vias* in the GUI only; `kicad-cli` has 
 | Collinear merge | `merge` | joins two tracks of one net, layer and width that meet end to end in a straight line, with no pad, via or third track at the joint |
 | Jogs | `jogs` | moves one run sideways onto the other's line, so the three tracks become one (§2.3 `jogs`). A run that ends on a via does not move. A far end stays inside its pad; a corner slides along its other track, so no angle changes. Refused when it brings copper closer to another net than the larger class clearance of the two. The report lists the jogs left and why |
 
-Locked tracks and vias are never changed. Teardrops count as no copper: a refill draws them again. A zone with no fill counts as copper over its whole outline. `--check` writes nothing and exits 1 when there is something to do.
+Locked tracks and vias are never changed. Arcs are never changed and count as copper. Teardrops count as no copper: a refill draws them again. A zone with no fill counts as copper over its whole outline. `--check` writes nothing and exits 1 when there is something to do.
 
 The dangling step deletes unfinished routes too. Run it with `--skip tracks,vias` while a route is in progress, or run `--check` first and read the list. After a write, refill the zones (*B*, or `kicad-cli pcb drc --refill-zones --save-board`), run DRC and reload the board if it is open.
 

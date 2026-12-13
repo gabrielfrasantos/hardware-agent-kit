@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Self-test for cleanup.py (pcb_rules.py cleanup). Run: python3 test_cleanup.py (no KiCad needed; needs shapely)."""
 import json
+import math
 import os
 import subprocess
 import sys
@@ -75,6 +76,28 @@ class Dangling(unittest.TestCase):
         b, rep = clean(pad_fp("R1", 0, 0, "A"), pad_fp("R2", 5, 0, "A", layers='"B.Cu"'),
                        seg(0, 0, 3, 0, "A"), via(3, 0, "A"), via(3, 0, "A"), seg(3, 0, 5, 0, "A", layer="B.Cu"))
         self.assertEqual((len(b.vias), len(rep["duplicate_vias"])), (1, 1))
+
+
+def arc(x1, y1, xm, ym, x2, y2, net, layer="F.Cu", w=0.25):
+    return (f'\t(arc (start {x1} {y1}) (mid {xm} {ym}) (end {x2} {y2}) (width {w}) (layer "{layer}") '
+            f'(net "{net}"))\n')
+
+
+class Arcs(unittest.TestCase):
+    def test_track_on_an_arc_kept(self):
+        # pad, track, quarter arc, track, pad: nothing dangles, and the arc stays in the file
+        items = (pads((0, 0), (7, 5)), seg(0, 0, 3, 0, "A"), arc(3, 0, 4.414214, 0.585786, 5, 2, "A"), seg(5, 2, 5, 5, "A"),
+                 seg(5, 5, 7, 5, "A"))
+        new, rep = cleanup.run(board_text(*items), None)
+        self.assertNotIn("dangling_tracks", rep)
+        self.assertIn("(arc (start 3 0)", new)
+        self.assertEqual(len(pcb_rules.Board(text=new).segments), 3)
+
+    def test_points(self):
+        pts = cleanup._arc_points((3, 0), (4.414214, 0.585786), (5, 2))
+        self.assertTrue(all(abs(math.dist(p, (3, 2)) - 2) < 1e-5 for p in pts))
+        self.assertEqual((pts[0], pts[-1]), ((3, 0), (5, 2)))
+        self.assertEqual(len(pts), 10)                  # 90 degrees in 10-degree steps
 
 
 class Merge(unittest.TestCase):
