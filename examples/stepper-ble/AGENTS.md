@@ -1,6 +1,6 @@
 # stepper-ble — Agent Rules
 
-<!-- hw-shared:begin 0.1.0 sha256:67f04004dc2bf85f -->
+<!-- hw-shared:begin 0.3.0 sha256:43de04ec51e7f0df -->
 Canonical rules for Claude, Copilot and sub-agents on a KiCad board repository. Sections marked *(shared)* come from
 gabrielfrasantos/hardware-agent-kit: edit them there, not here. *(repo)* sections belong to this repository.
 *Exceptions* overrides a shared rule.
@@ -104,8 +104,18 @@ Load the skill before the work, when it is installed:
 
 ## Documentation *(shared)*
 
-- Update `docs/` with each design change.
-- One fact, one place: link, never restate.
+- One fact, one place: its source. Link to it; never restate it.
+- Pins, values, nets, coordinates, check counts and results live in source files and script outputs.
+  Do not copy them into prose. Link to the file, or generate the document from it.
+- Three kinds of document:
+  - Overview (`README.md`, `docs/architecture.md`): blocks, rails, interfaces. It changes with the architecture only.
+  - Contract (`docs/requirements.md`, the firmware interface): exact. It changes with the contract only.
+  - Decision log (`docs/decisions.md`): one row per decision, ≤ 80 words: what, what was rejected, why.
+    An old row may be trimmed to this; git keeps the full text.
+- A topic document (`docs/<topic>.md`) gives the method, the reasons and the open items. It links to results.
+- Check results go in the commit message, CI or `simulation/REPORT.md`, not in `docs/`.
+- If a routine change would make a sentence wrong, delete the sentence or generate it.
+- A design change touches its source, one decision row, and `requirements.md` if the contract changes.
 - Visuals: Mermaid or ASCII.
 
 ## Review *(shared)*

@@ -50,7 +50,7 @@ The sync writes `AGENTS.md`, `CLAUDE.md`, the skills and the reviewer. The scaff
 - **Requirements** (`docs/requirements.md`): one table row per hardware requirement, `| HW-<AREA>-<NNN> | requirement | source | verify |`.
   - **Source:** a firmware `REQ-*`, a firmware file:line, a skill section, or a `D-xxx`.
   - **Verify:** R (review), S[n] (simulation), B (bring-up) or T (test). Notes go in parentheses: `B (VNA, RSSI)`.
-- **Decisions** (`docs/decisions.md`): `| D-<NNN> | decision | rejected | rationale |`. A changed decision gets a new row. Mark the old row **Superseded by D-xxx (date)**; never edit it away.
+- **Decisions** (`docs/decisions.md`): `| D-<NNN> | decision | rejected | rationale |`, ≤ 80 words a row (D44). A changed decision gets a new row. Mark the old row **Superseded by D-xxx (date)**; never edit it away.
 - **Phases and gates** (`docs/plan.md`): Phase 0 (requirements, sizing), 1 (schematic), 2 (simulation), 3 (layout), 4 (fab, bring-up).
   - Each gate lists the commands that must pass and ends with the **owner's sign-off**. The next phase does not start before it.
   - Two checks sit between gates:

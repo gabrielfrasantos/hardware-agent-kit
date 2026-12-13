@@ -14,7 +14,8 @@ and checks:
   warnings  a requirement that cites a superseded decision (cite the decision in force); a decision that no
             requirement cites (fine for many decisions, listed so they can be looked at); bring-up: a requirement
             verified by B that no bring-up step closes, a step it names in its notes ("B (B3)") that bringup.md
-            does not have, and an HW-* ID a step closes that requirements.md does not have
+            does not have, and an HW-* ID a step closes that requirements.md does not have; a decision row over
+            DECISION_WORDS words (D44)
   inputs    the resolved paths are printed. A missing root or file is an error, and so is a requirements file
             with no recognized requirement: table rows with another ID (named), or empty tables (pass
             --allow-empty for a scaffold that has none yet). Rows with an unrecognized ID beside recognized ones
@@ -27,6 +28,7 @@ import os
 import re
 import sys
 
+DECISION_WORDS = 80                     # D44: what, what was rejected, why; the details live in their source
 REQ_ROW = re.compile(r"^\|\s*(HW-[A-Z0-9]+-\d+)\s*\|(.*)\|\s*$")
 DEC_ROW = re.compile(r"^\|\s*(D-\d+)\s*\|(.*)\|\s*$")
 VERIFY = re.compile(r"^(R|B|T|S\d*)\b")
@@ -116,6 +118,9 @@ def check(root, firmware=None, allow_empty=False):
         m = re.search(r"Superseded by (D-\d+)", " ".join(c))
         if m:
             superseded[did] = m.group(1)
+        words = len(re.sub(r"\**Superseded by D-\d+[^|]*", "", " ".join(c)).split())
+        if words > DECISION_WORDS:
+            warnings.append(f"decisions.md:{n}: {did} has {words} words (limit {DECISION_WORDS}, D44)")
     fw = firmware_ids(firmware) if firmware else None
     cited = set()
     for rid, c, n in reqs:

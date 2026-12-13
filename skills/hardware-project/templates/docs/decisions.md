@@ -1,7 +1,7 @@
 # Design decisions
 
-Each entry: the decision, the alternatives rejected, and why. A changed decision gets a new row; the old row stays,
-marked **Superseded by D-xxx (date)**.
+Each row: the decision, the alternatives rejected, and why, in ≤ 80 words. Link to values a source file holds; do
+not copy them. A changed decision gets a new row; the old row stays, marked **Superseded by D-xxx (date)**.
 
 | ID | Decision | Rejected | Rationale |
 |---|---|---|---|
