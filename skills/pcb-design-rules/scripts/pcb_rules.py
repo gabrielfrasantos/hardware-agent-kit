@@ -5,6 +5,7 @@
     pcb_rules.py apply  <board.kicad_pcb | project.kicad_pro> --fab jlcpcb[,seeed] [--layers N] [--netclasses]
                         [--stackup SIG,GND,PWR,SIG] [--no-teardrops] [--teardrop-exclude REGEX]
     pcb_rules.py teardrops <board.kicad_pcb> [--check] [--teardrop-exclude REGEX] [--teardrop-classes PATTERNS]
+    pcb_rules.py cleanup <board.kicad_pcb> [--check] [--skip tracks,vias,merge,jogs]
     pcb_rules.py check  <board.kicad_pcb> [--fab ...] [--allow-unrouted] [--no-drc] [--no-floor] [--no-copper]
                         [--baseline REF.kicad_pcb | git:REV] [--gate NAME=LIMIT] [--report r.md] [--json r.json]
 
@@ -19,6 +20,12 @@ teardrops  turns the teardrop flags on again, with the exclusions `apply` record
         new items: each via the router places or shoves, and each pad from the library, comes in with teardrops
         off. The kit's pre-commit hook runs this on each staged board. --check changes nothing and exits 1
         when a flag is wrong. KiCad draws the shapes at the next zone fill.
+
+cleanup KiCad's Tools > Cleanup Tracks & Vias without the GUI (kicad-cli has none), plus jogs (cleanup.py):
+        deletes zero-length tracks, duplicate vias, dangling tracks and dangling vias (KiCad's rules), merges
+        collinear tracks, and straightens jogs by moving one run onto the other's line, never closer to another
+        net than the clearance. Locked items stay. --check changes nothing and exits 1 when there is something
+        to do. Refill the zones and run DRC afterwards.
 
 check   shorts and clearance: KiCad DRC on a temporary copy of the project with every copper-safety check
         forced to error, DRC exclusions of those checks removed, and all errors per track reported; then a
@@ -279,6 +286,29 @@ def _teardrops(node):
                 prefer_zone=not (pz and pz[1] == "no"))
 
 
+def _primitives(pad):
+    """A custom pad's shapes, in the pad's own frame: [(kind, points, width)] with kind poly, line, rect, circle
+    (centre, a point on it) or arc (start, mid, end). Empty for other pads."""
+    pr = child(pad, "primitives") if len(pad) > 3 and pad[3] == "custom" else None
+    out = []
+    for g in (pr[1:] if pr else []):
+        if not (isinstance(g, list) and g and str(g[0]).startswith("gr_")):
+            continue
+        wd = child(g, "width")
+        width = float(wd[1]) if wd else 0.0
+        xy = lambda k: (float(child(g, k)[1]), float(child(g, k)[2]))
+        if g[0] == "gr_poly" and child(g, "pts"):
+            pts = [(float(q[1]), float(q[2])) for q in child(g, "pts")[1:] if isinstance(q, list) and q[0] == "xy"]
+            out.append(("poly", pts, width))
+        elif g[0] in ("gr_line", "gr_rect") and child(g, "start") and child(g, "end"):
+            out.append((g[0][3:], [xy("start"), xy("end")], width))
+        elif g[0] == "gr_circle" and child(g, "center") and child(g, "end"):
+            out.append(("circle", [xy("center"), xy("end")], width))
+        elif g[0] == "gr_arc" and child(g, "start") and child(g, "mid") and child(g, "end"):
+            out.append(("arc", [xy("start"), xy("mid"), xy("end")], width))
+    return out
+
+
 class Board:
     def __init__(self, path=None, text=None):
         if text is None:
@@ -366,7 +396,8 @@ class Board:
             y = fy - dx * s + dy * c
             self.pads.append(dict(x=x, y=y, r=max(w, h) / 2, w=w, h=h, rot=prot, shape=pad[3] if len(pad) > 3 else "rect",
                                   rratio=float(rr[1]) if rr else 0.25, net=self._net(pad), ref=ref, num=pad[1],
-                                  kind=pad[2], layers=self._pad_layers(lays[1:] if lays else []), td=_teardrops(pad)))
+                                  kind=pad[2], layers=self._pad_layers(lays[1:] if lays else []), td=_teardrops(pad),
+                                  prims=_primitives(pad)))
 
 
 # ----------------------------------------------------------------------------------------------- geometry
@@ -983,6 +1014,38 @@ def cmd_teardrops(a):
     return 0
 
 
+def cmd_cleanup(a):
+    """Clean-up of tracks and vias (cleanup.py). Returns 1 with --check when there is something to do, else 0."""
+    try:
+        import cleanup
+    except ImportError as e:
+        print(f"cleanup needs shapely ({e}): pip install shapely")
+        return 2
+    pro, board, _ = project_paths(a.board)
+    skip = {s.strip() for s in (a.skip or "").split(",") if s.strip()}
+    bad = skip - set(cleanup.KINDS)
+    if bad:
+        print(f"--skip: unknown {', '.join(sorted(bad))}; use {','.join(cleanup.KINDS)}")
+        return 2
+    with open(board, encoding="utf-8", newline="") as f:
+        text = f.read()
+    new, rep = cleanup.run(text, pro, skip)
+    name = os.path.basename(board)
+    for line in cleanup.summary(rep):
+        print(f"{name}: {line}")
+    n = cleanup.changes(rep)
+    if a.check:
+        if n:
+            print(f"{name}: run: pcb_rules.py cleanup {a.board}")
+        return 1 if n else 0
+    if n:
+        with open(board, "w", encoding="utf-8", newline="") as f:
+            f.write(new)
+        print(f"{name}: written. Refill the zones (B in KiCad, or kicad-cli pcb drc --refill-zones --save-board), "
+              "run DRC, and reload the board if it is open")
+    return 0
+
+
 # ----------------------------------------------------------------------------------------------- check
 def _baseline_text(board, ref):
     if ref.startswith("git:"):
@@ -1209,6 +1272,10 @@ def main():
     t.add_argument("--teardrop-exclude", metavar="REGEX", help="nets without teardrops (default: what apply recorded)")
     t.add_argument("--teardrop-classes", metavar="PATTERNS",
                    help=f"net classes without teardrops (default: what apply recorded, else {TD_CLASSES})")
+    k = sub.add_parser("cleanup", help="delete dangling and duplicate copper, merge collinear tracks, straighten jogs")
+    k.add_argument("board")
+    k.add_argument("--check", action="store_true", help="change nothing; exit 1 when there is something to clean up")
+    k.add_argument("--skip", metavar="KINDS", help="comma-separated: tracks, vias, merge, jogs")
     c = sub.add_parser("check", help="shorts/clearance + DRC + layout-quality gate")
     c.add_argument("board")
     c.add_argument("--fab", help="fab profile(s) for the fab-floor check (default: the ones `apply` recorded)")
@@ -1233,6 +1300,8 @@ def main():
         return 0
     if a.cmd == "teardrops":
         return cmd_teardrops(a)
+    if a.cmd == "cleanup":
+        return cmd_cleanup(a)
     return cmd_check(a)
 
 

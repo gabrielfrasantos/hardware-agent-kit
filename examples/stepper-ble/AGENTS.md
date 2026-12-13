@@ -1,6 +1,6 @@
 # stepper-ble — Agent Rules
 
-<!-- hw-shared:begin 0.3.0 sha256:645ac4e9769c99ab -->
+<!-- hw-shared:begin 0.3.0 sha256:c08f5acf116bb3c6 -->
 Canonical rules for Claude, Copilot and sub-agents on a KiCad board repository. Sections marked *(shared)* come from
 gabrielfrasantos/hardware-agent-kit: edit them there, not here. *(repo)* sections belong to this repository.
 *Exceptions* overrides a shared rule.
@@ -72,6 +72,8 @@ release-please makes the changelog and the version from these titles. It ignores
 - Board rules come from the fab profile (`pcb_rules.py apply`). Net classes come from `pcb-copper`.
 - Run `git config core.hooksPath .githooks` once per clone. The pre-commit hook turns teardrops on in each staged board.
   KiCad 10 places new vias without them (`pcb_rules.py teardrops`).
+- Clean up after routing with `pcb_rules.py cleanup`: dangling copper, collinear joints, jogs. It also deletes
+  unfinished routes. Run `--check` first, and use `--skip tracks,vias` on the owner's work in progress.
 
 ## Tools *(shared)*
 
