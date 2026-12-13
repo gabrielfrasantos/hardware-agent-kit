@@ -69,6 +69,8 @@ release-please makes the changelog and the version from these titles. It ignores
 - Board rules come from the fab profile (`pcb_rules.py apply`). Net classes come from `pcb-copper`.
 - Run `git config core.hooksPath .githooks` once per clone. The pre-commit hook turns teardrops on in each staged board.
   KiCad 10 places new vias without them (`pcb_rules.py teardrops`).
+- Clean up after routing with `pcb_rules.py cleanup`: dangling copper, collinear joints, jogs. It also deletes
+  unfinished routes. Run `--check` first, and use `--skip tracks,vias` on the owner's work in progress.
 
 ## Tools *(shared)*
 

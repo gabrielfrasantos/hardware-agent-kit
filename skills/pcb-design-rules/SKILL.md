@@ -55,9 +55,10 @@ python3 scripts/pcb_rules.py profiles                        # list fab profiles
 python3 scripts/pcb_rules.py apply <board.kicad_pro|.kicad_pcb> --fab jlcpcb[,seeed] [--layers N] [--netclasses] \
         [--stackup SIG,GND,PWR,SIG] [--no-teardrops] [--teardrop-exclude REGEX] [--teardrop-classes DIFF_*,RF_*]
 python3 scripts/pcb_rules.py teardrops <board.kicad_pcb> [--check] [--teardrop-exclude REGEX] [--teardrop-classes PATTERNS]
+python3 scripts/pcb_rules.py cleanup <board.kicad_pcb> [--check] [--skip tracks,vias,merge,jogs]
 python3 scripts/pcb_rules.py check <board.kicad_pcb> [--fab ...] [--allow-unrouted] [--no-drc] [--no-floor] \
         [--no-copper] [--baseline REF.kicad_pcb | git:REV] [--gate NAME=LIMIT] [--report report.md] [--json metrics.json]
-python3 scripts/test_pcb_rules.py && python3 scripts/test_copper.py   # self-tests, no KiCad needed
+python3 scripts/test_pcb_rules.py && python3 scripts/test_copper.py && python3 scripts/test_cleanup.py   # no KiCad needed
 ```
 The script finds `kicad-cli` (KiCad 10+) via `--kicad-cli`, `$KICAD_CLI` or `PATH`. The geometry and copper checks parse the `.kicad_pcb` directly. With `--no-drc` they run with no KiCad installed.
 
@@ -197,6 +198,22 @@ Text is measured with KiCad 10's stroke font: a table of each character's advanc
 
 On the example board (102 parts, 0402 passives around a QFN-48), `apply` placed all 102 references and `check` passes. KiCad's DRC then reports no silkscreen findings. Before, it reported 199 overlaps and 199 silk-over-copper findings (KiCad 10.0.8, 2026-11-22). The first placement left no lanes; there, 11 references found no spot.
 
+### 2.7 Clean-up (`cleanup.py`)
+
+KiCad 10 has *Tools → Cleanup Tracks & Vias* in the GUI only; `kicad-cli` has no clean-up [KICAD-SRC]. `pcb_rules.py cleanup` does it on the board file, and it also straightens jogs. Needs shapely.
+
+| Step | `--skip` | What it does |
+|---|---|---|
+| Null segments, duplicate vias | `tracks`, `vias` | deletes zero-length tracks, and all but one via of a net at one point |
+| Dangling tracks | `tracks` | deletes a track with an end that touches no copper of its net on its layer within half its width, again until none is left. KiCad's rule (`TestTrackEndpointDangling`), so a whole unfinished route goes |
+| Dangling vias | `vias` | deletes a via connected on fewer than two copper layers. A via connects to copper its pad overlaps, as in KiCad |
+| Collinear merge | `merge` | joins two tracks of one net, layer and width that meet end to end in a straight line, with no pad, via or third track at the joint |
+| Jogs | `jogs` | moves one run sideways onto the other's line, so the three tracks become one (§2.3 `jogs`). A run that ends on a via does not move. A far end stays inside its pad; a corner slides along its other track, so no angle changes. Refused when it brings copper closer to another net than the larger class clearance of the two. The report lists the jogs left and why |
+
+Locked tracks and vias are never changed. Arcs are never changed and count as copper. Teardrops count as no copper: a refill draws them again. A zone with no fill counts as copper over its whole outline. `--check` writes nothing and exits 1 when there is something to do.
+
+The dangling step deletes unfinished routes too. Run it with `--skip tracks,vias` while a route is in progress, or run `--check` first and read the list. After a write, refill the zones (*B*, or `kicad-cli pcb drc --refill-zones --save-board`), run DRC and reload the board if it is open.
+
 ## 3. Fab numbers (mm)
 
 Minimums are the published capability. Design values are what `--netclasses` writes: inside the cheapest tier of both fabs, with margin.
@@ -276,7 +293,7 @@ A board that departs from its template (e.g. power pours on an inner layer you c
 - Set the grid to the pin pitch family (0.05 mm for metric parts, 0.0254/0.127 mm for inch parts) and route on it. Most jogs come from tracks ending off-grid on fine-pitch pads.
 - **Most tracks run horizontal or vertical; diagonals are short** (house style). Use 45° only for corner miters and short escapes from pads, a few track widths long, not long runs across the board. A diagonal run is harder to review, packs worse next to its neighbours and blocks more routing channels. `check` measures it (`diagonal_length_pct`, `long_diagonals`), but the metric cannot see intent. Route clean, then read the report's longest diagonals. Straighten what has no reason.
 - Give each outer layer a preferred direction (for example F.Cu mostly horizontal, B.Cu mostly vertical). For long crossings, change layer, not direction.
-- After each phase, run *Tools → Cleanup Tracks & Vias* (merge co-linear tracks, delete redundant vias, delete tracks unconnected at one end). Then run `check`.
+- After each phase, run `pcb_rules.py cleanup` (§2.7), refill the zones, then run `check`.
 - Generated or scripted routing must emit only 0/45/90/135° segments with 45° corners. It must branch only on pads and merge collinear segments before it writes. Check it with `check --no-drc` before showing it to the user.
 
 ## 6. Pitfalls
@@ -297,7 +314,7 @@ A board that departs from its template (e.g. power pours on an inner layer you c
 - [ ] `git config core.hooksPath .githooks` run in the clone. Teardrops drawn after routing: zones filled (*B*) and saved.
 - [ ] Net classes set: Default from `--netclasses`, power/HV/USB from the domain skills.
 - [ ] Profile sources re-checked if the profile date is more than a few months old.
-- [ ] Every routing phase followed by Cleanup Tracks & Vias and `check --allow-unrouted`. Shorts and clearance at 0 after every phase.
+- [ ] Every routing phase followed by `pcb_rules.py cleanup` and `check --allow-unrouted`. Shorts and clearance at 0 after every phase.
 - [ ] `silk.py apply` after placement and after any later move. `silk.py check` passes: references only, readable, on nothing.
 - [ ] Final `check` exits 0. No shorts, no clearance violations, nothing below the fab minimum. DRC and schematic parity clean, no unconnected or dangling items. Every hard geometry and copper gate at 0.
 - [ ] Soft-gate warnings explained or fixed; overrides justified in the PR.
@@ -319,5 +336,5 @@ A board that departs from its template (e.g. power pours on an inner layer you c
 - [SPRAAR7J] TI, *High-Speed Interface Layout Guidelines*, SPRAAR7J (Feb 2023), §2.4 reference planes and Table 3-1 stack-ups: ti.com/lit/pdf/SPRAAR7.
 - [SN75LVCP600S] TI, SN75LVCP600S datasheet, §11.1 Layout Guidelines (4-layer stack-up).
 - KiCad 10 teardrop format: the per-pad and per-via `teardrops` block and the `(attr (teardrop (type padvia)))` zones, as KiCad 10.0 writes them. Read from a real motor-driver board, 2026-11-20. `check`'s copper gates were run on a real motor-driver board and a real robot-controller board. `apply`'s teardrop edit was not yet reopened in KiCad.
-- [KICAD-SRC] KiCad 10.0 source, read 2026-12-13: the router creates each via with default teardrop parameters, `m_Enabled( false )` (`pcbnew/router/pns_kicad_iface.cpp`, `pcbnew/teardrop/teardrop_parameters.h`). The `td_onvia`, `td_onpthpad` and `td_onsmdpad` targets are read only by `dialog_global_edit_teardrops.cpp`. *Fill All Zones* regenerates every teardrop (`zone_filler_tool.cpp`). gitlab.com/kicad/code/kicad, branch 10.0.
+- [KICAD-SRC] KiCad 10.0 source, read 2026-12-13: the router creates each via with default teardrop parameters, `m_Enabled( false )` (`pcbnew/router/pns_kicad_iface.cpp`, `pcbnew/teardrop/teardrop_parameters.h`). The `td_onvia`, `td_onpthpad` and `td_onsmdpad` targets are read only by `dialog_global_edit_teardrops.cpp`. *Fill All Zones* regenerates every teardrop (`zone_filler_tool.cpp`). gitlab.com/kicad/code/kicad, branch 10.0. Clean-up: `pcbnew/tracks_cleaner.cpp`; dangling ends: `TestTrackEndpointDangling` in `pcbnew/connectivity/connectivity_data.cpp`; items connect when their shapes collide (`CN_VISITOR`, `connectivity_algo.cpp`). `kicad-cli pcb` has `drc`, `export`, `import`, `render` and `upgrade` (10.0.8).
 - Measurements in §2.2 and §4: KiCad 10.0.6 `kicad-cli pcb drc` on a real power-supply board, copies of it, and synthetic test boards, 2026-11-04.
