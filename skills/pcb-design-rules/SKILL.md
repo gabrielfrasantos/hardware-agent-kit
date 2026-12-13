@@ -40,7 +40,8 @@ The user places and locks the main parts and draws the outline. You set the rule
    - It ends with `loads OK` only after KiCad has actually parsed the rules file (§4).
    - It turns teardrops on, except on nets of the `DIFF_*` and `RF_*` classes: teardrops shift a matched line's impedance (§2.1). `--teardrop-classes` changes the list. `--teardrop-exclude 'RF|ANT'` adds nets by name.
    - It records the layer roles. Use `--stackup SIG,GND,PWR,SIG` when the board does not follow the template (§3.2).
-   - **User:** in KiCad, run *Edit → Edit Teardrops*, apply to all, and save. `apply` sets KiCad's per-pad and per-via teardrop flags; KiCad draws the teardrops. `check` confirms they exist.
+   - `apply` sets KiCad's per-pad and per-via teardrop flags. KiCad draws the teardrops at the next zone fill (*B*). `check` confirms they exist.
+   - KiCad 10 places each new or shoved via, and each pad from the library, with teardrops off [KICAD-SRC]. `pcb_rules.py teardrops` turns them on again. The kit's pre-commit hook runs it on each staged board: run `git config core.hooksPath .githooks` once per clone.
 3. **You:** route in phases: power first, then sensitive analog, then digital. Follow the domain skill (`power-pcb-layout`, `interface-layout`, `high-speed-digital-layout`, `rf-layout`).
    - After each phase, run `check --allow-unrouted`. Fix what it reports before the next phase. Never defer shorts and clearance violations.
    - Pours: fill and save before `check` (*B*), or let `check` refill a copy (§2.4). Fix islands, necks and unstitched ground when they appear, not at the end.
@@ -53,6 +54,7 @@ The user places and locks the main parts and draws the outline. You set the rule
 python3 scripts/pcb_rules.py profiles                        # list fab profiles
 python3 scripts/pcb_rules.py apply <board.kicad_pro|.kicad_pcb> --fab jlcpcb[,seeed] [--layers N] [--netclasses] \
         [--stackup SIG,GND,PWR,SIG] [--no-teardrops] [--teardrop-exclude REGEX] [--teardrop-classes DIFF_*,RF_*]
+python3 scripts/pcb_rules.py teardrops <board.kicad_pcb> [--check] [--teardrop-exclude REGEX] [--teardrop-classes PATTERNS]
 python3 scripts/pcb_rules.py check <board.kicad_pcb> [--fab ...] [--allow-unrouted] [--no-drc] [--no-floor] \
         [--no-copper] [--baseline REF.kicad_pcb | git:REV] [--gate NAME=LIMIT] [--report report.md] [--json metrics.json]
 python3 scripts/test_pcb_rules.py && python3 scripts/test_copper.py   # self-tests, no KiCad needed
@@ -76,8 +78,10 @@ The script finds `kicad-cli` (KiCad 10+) via `--kicad-cli`, `$KICAD_CLI` or `PAT
 - **Teardrops** (unless `--no-teardrops`): KiCad 10 keeps a `(teardrops … (enabled yes|no))` block on every pad and via. `apply`:
   - turns it on for every netted copper pad and every via, and inserts KiCad's own default block where there is none;
   - turns it off for nets of the `--teardrop-classes` (default `DIFF_*,RF_*`) and nets matching `--teardrop-exclude`;
-  - turns the project defaults on (*Board Setup → Teardrops*: SMD pads, PTH pads, vias), so new items get them;
-  - records the choice in the managed block. `check` reads it back.
+  - ticks SMD pads, PTH pads and vias in *Edit → Edit Teardrops*. KiCad 10 reads these targets only in that dialog: new items do not get teardrops from them [KICAD-SRC];
+  - records the choice in the managed block. `check` and `teardrops` read it back.
+
+  `teardrops` sets the flags again with the recorded choice, without the rest of `apply`. `--check` changes nothing and exits 1 when a flag is wrong. The kit's `.githooks/pre-commit` runs it on each staged `.kicad_pcb` and stages the result. A board with unstaged edits is only checked, so the hook never commits them. If KiCad has the board open, reload it after the commit: its next save writes the old flags back.
 
   Why: at drilled pads and vias, teardrops add mechanical strength and tolerate drill misregistration [KICAD-TD]. JLCPCB advises considering them where the annular ring is small [JLC-TD]. On SMD pads they are optional. They change the impedance of a matched line where it meets a pad or via.
 - **Stack-up roles**: `# stackup: F.Cu=SIG In1.Cu=GND …` in the managed block, from `--stackup` or the template for the layer count (§3.2). `check` uses them to find each signal layer's reference plane and the layers that must be solid ground.
@@ -290,7 +294,7 @@ A board that departs from its template (e.g. power pours on an inner layer you c
 - [ ] Fab chosen and `apply` run with the right `--fab` and layer count; output ends with `loads OK`.
 - [ ] Stack-up roles right (template, or `--stackup` with its reason). Matched lines in a `DIFF_*` / `RF_*` class or in `--teardrop-exclude`.
 - [ ] Impedance control ordered when any `DIFF_*` or `RF_*` class is used (JLCPCB: an order option, ±10 %).
-- [ ] Teardrops drawn in KiCad (*Edit → Edit Teardrops*) after routing; zones filled and saved.
+- [ ] `git config core.hooksPath .githooks` run in the clone. Teardrops drawn after routing: zones filled (*B*) and saved.
 - [ ] Net classes set: Default from `--netclasses`, power/HV/USB from the domain skills.
 - [ ] Profile sources re-checked if the profile date is more than a few months old.
 - [ ] Every routing phase followed by Cleanup Tracks & Vias and `check --allow-unrouted`. Shorts and clearance at 0 after every phase.
@@ -315,4 +319,5 @@ A board that departs from its template (e.g. power pours on an inner layer you c
 - [SPRAAR7J] TI, *High-Speed Interface Layout Guidelines*, SPRAAR7J (Feb 2023), §2.4 reference planes and Table 3-1 stack-ups: ti.com/lit/pdf/SPRAAR7.
 - [SN75LVCP600S] TI, SN75LVCP600S datasheet, §11.1 Layout Guidelines (4-layer stack-up).
 - KiCad 10 teardrop format: the per-pad and per-via `teardrops` block and the `(attr (teardrop (type padvia)))` zones, as KiCad 10.0 writes them. Read from a real motor-driver board, 2026-11-20. `check`'s copper gates were run on a real motor-driver board and a real robot-controller board. `apply`'s teardrop edit was not yet reopened in KiCad.
+- [KICAD-SRC] KiCad 10.0 source, read 2026-12-13: the router creates each via with default teardrop parameters, `m_Enabled( false )` (`pcbnew/router/pns_kicad_iface.cpp`, `pcbnew/teardrop/teardrop_parameters.h`). The `td_onvia`, `td_onpthpad` and `td_onsmdpad` targets are read only by `dialog_global_edit_teardrops.cpp`. *Fill All Zones* regenerates every teardrop (`zone_filler_tool.cpp`). gitlab.com/kicad/code/kicad, branch 10.0.
 - Measurements in §2.2 and §4: KiCad 10.0.6 `kicad-cli pcb drc` on a real power-supply board, copies of it, and synthetic test boards, 2026-11-04.

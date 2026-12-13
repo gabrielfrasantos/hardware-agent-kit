@@ -187,5 +187,41 @@ class Managed(unittest.TestCase):
             self.assertIsNone(pcb_rules.managed_roles(dru))
 
 
+class TeardropsCommand(unittest.TestCase):
+    """pcb_rules.py teardrops: the flags again, as apply recorded them (KiCad 10 places new vias without them)."""
+    def run_cmd(self, board, *args):
+        import subprocess
+        script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pcb_rules.py")
+        return subprocess.run([sys.executable, script, "teardrops", board, *args], capture_output=True, text=True)
+
+    def test_check_then_fix(self):
+        with tempfile.TemporaryDirectory() as d:
+            board = os.path.join(d, "b.kicad_pcb")
+            with open(board, "w") as f:
+                f.write(board_text(via(0, 0, "A"), via(5, 0, "RF_OUT", td=TD_ON)))
+            fab = pcb_rules.combined_rules(["jlcpcb"], 2)[0]
+            pcb_rules.write_dru(os.path.join(d, "b.kicad_dru"),
+                                pcb_rules.dru_block(fab, ["jlcpcb"], 2, [], None, "on, off for nets matching ^RF"))
+            r = self.run_cmd(board, "--check")
+            self.assertEqual(r.returncode, 1, r.stdout)
+            self.assertIn("2 pad/via teardrop flag(s) wrong", r.stdout)       # A off, RF_OUT on
+            self.assertEqual(self.run_cmd(board).returncode, 0)
+            with open(board) as f:
+                self.assertEqual([v["td"]["enabled"] for v in pcb_rules.Board(text=f.read()).vias], [True, False])
+            self.assertEqual(self.run_cmd(board, "--check").returncode, 0)
+            self.assertEqual(self.run_cmd(board, "--teardrop-exclude", "", "--check").returncode, 1)
+
+    def test_off_when_apply_recorded_off(self):
+        with tempfile.TemporaryDirectory() as d:
+            board = os.path.join(d, "b.kicad_pcb")
+            with open(board, "w") as f:
+                f.write(board_text(via(0, 0, "A")))
+            fab = pcb_rules.combined_rules(["jlcpcb"], 2)[0]
+            pcb_rules.write_dru(os.path.join(d, "b.kicad_dru"), pcb_rules.dru_block(fab, ["jlcpcb"], 2, [], None, "off"))
+            r = self.run_cmd(board, "--check")
+            self.assertEqual(r.returncode, 0)
+            self.assertIn("nothing to do", r.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

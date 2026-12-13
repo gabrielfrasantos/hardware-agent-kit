@@ -22,6 +22,7 @@ and GitHub Copilot. Same layout as [embedded-agent-kit](https://github.com/embed
 | `bundles.json` | Agent and skill groups a board repo can enable. |
 | `action.yml` | `verify` action. Board repos pin it by commit SHA. |
 | `templates/agents.yml` | Board-repo workflow that runs `verify`. `sync --ref` writes it, pinned to a release. |
+| `templates/githooks/` | Git hooks `sync` writes to `.githooks/`. `pre-commit` runs `pcb_rules.py teardrops` on staged boards (D45). |
 | `adapters/<vendor>.py` | `build` writes `dist/<vendor>/`; `sync` copies it into a board repo (`.claude/agents/`, `.github/agents/`). |
 | `dist/` | Generated. Do not edit. |
 | `scripts/hardware_agent_kit.py` | `build [--check]`, `sync <dir> [--bundles a,b] [--name N] [--ref SHA --tag T]`, `verify <dir>`. |
@@ -85,8 +86,9 @@ The kit keeps no list of board repos. Each board repo owns its adoption: its bun
    ```bash
    python3 <kit>/scripts/hardware_agent_kit.py sync ../my-board --bundles core,circuits,layout --name my-board --ref <sha> --tag <tag>
    ```
-   This writes the skills, the agents, `.hardware-agent-kit.json`, `.github/workflows/agents.yml`, `CLAUDE.md` and,
-   if missing, `AGENTS.md`.
+   This writes the skills, the agents, `.hardware-agent-kit.json`, `.github/workflows/agents.yml`, `.githooks/`,
+   `CLAUDE.md` and, if missing, `AGENTS.md`. Each clone runs `git config core.hooksPath .githooks` once: the
+   pre-commit hook turns teardrops on in each staged board (D45).
 2. Scaffold the project files. This fills the placeholders in the AGENTS.md repo sections:
    ```bash
    cd ../my-board && python3 .claude/skills/hardware-project/scripts/scaffold.py . --name my-board \

@@ -5,6 +5,8 @@ import importlib
 import json
 import pathlib
 import re
+import shutil
+import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -14,6 +16,7 @@ LOCK = ".hardware-agent-kit.json"
 BLOCK = re.compile(r"<!-- hw-shared:begin (\S+) sha256:(\w+) -->\n(.*?)<!-- hw-shared:end -->\n", re.S)
 REPO_SECTIONS = ["## Domain", "## Build", "## Exceptions"]
 WORKFLOW = ".github/workflows/agents.yml"
+HOOKS = ".githooks"
 PLACEHOLDERS = ["<board>", "<title>", "<firmware>", "<fab>", "<layers>"]
 
 
@@ -140,6 +143,20 @@ def sync_workflow(repo_dir, ref, tag):
     (repo_dir / WORKFLOW).write_text(text)
 
 
+def sync_hooks(repo_dir):
+    """Git hooks into .githooks/ (D45). Git runs them once the clone sets core.hooksPath to .githooks."""
+    written = []
+    for hook in sorted((ROOT / "templates/githooks").iterdir()):
+        target = copy(hook, repo_dir, f"{HOOKS}/{hook.name}")
+        (repo_dir / target).chmod(0o755)
+        written.append(target)
+    if (repo_dir / ".git").exists() and shutil.which("git"):
+        path = subprocess.run(["git", "-C", str(repo_dir), "config", "core.hooksPath"], capture_output=True, text=True)
+        if path.stdout.strip() != HOOKS:
+            print(f"note: git hooks are off in this clone. Run once: git -C {repo_dir} config core.hooksPath {HOOKS}")
+    return written
+
+
 def consumer_bundles(repo_dir, requested):
     lock = repo_dir / LOCK
     bundles = requested or (json.loads(lock.read_text())["bundles"] if lock.exists() else None)
@@ -162,7 +179,7 @@ def sync(repo_dir, requested, name, ref, tag):
     lock = repo_dir / LOCK
     previous = set(json.loads(lock.read_text())["files"]) if lock.exists() else set()
     sync_agents_md(kit, repo_dir, name or repo_dir.resolve().name)
-    written = sync_skills(repo_dir, bundles)
+    written = sync_skills(repo_dir, bundles) + sync_hooks(repo_dir)
     written = sorted(set(written) | {f for a in adapters() for f in a.sync(kit, repo_dir, bundles)})
     for stale in previous - set(written):
         path = repo_dir / stale

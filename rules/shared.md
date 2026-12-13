@@ -67,6 +67,8 @@ release-please makes the changelog and the version from these titles. It ignores
 - Placement findings are proposals: the rule, the measured problem, the smallest move.
 - The owner routes the critical nets. Autoroute only the other nets (`pcb-routing`).
 - Board rules come from the fab profile (`pcb_rules.py apply`). Net classes come from `pcb-copper`.
+- Run `git config core.hooksPath .githooks` once per clone. The pre-commit hook turns teardrops on in each staged board.
+  KiCad 10 places new vias without them (`pcb_rules.py teardrops`).
 
 ## Tools *(shared)*
 
