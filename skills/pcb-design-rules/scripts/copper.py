@@ -158,7 +158,8 @@ def set_teardrops(text, exclude=None, skip=None):
 
 
 def set_teardrop_options(pj):
-    """Project defaults for new items (Board Setup > Teardrops): pads, PTH and vias on."""
+    """Targets of KiCad's Edit Teardrops dialog (*.kicad_pro teardrop_options): pads, PTH and vias on.
+    KiCad 10.0 reads them only in that dialog: new items get no teardrops from them (`pcb_rules.py teardrops`)."""
     ds = pj.setdefault("board", {}).setdefault("design_settings", {})
     opts = (ds.get("teardrop_options") or [{}])[0]
     opts.update(td_onpthpad=True, td_onsmdpad=True, td_onvia=True)

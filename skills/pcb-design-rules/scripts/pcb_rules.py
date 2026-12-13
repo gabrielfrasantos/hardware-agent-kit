@@ -4,6 +4,7 @@
     pcb_rules.py profiles
     pcb_rules.py apply  <board.kicad_pcb | project.kicad_pro> --fab jlcpcb[,seeed] [--layers N] [--netclasses]
                         [--stackup SIG,GND,PWR,SIG] [--no-teardrops] [--teardrop-exclude REGEX]
+    pcb_rules.py teardrops <board.kicad_pcb> [--check] [--teardrop-exclude REGEX] [--teardrop-classes PATTERNS]
     pcb_rules.py check  <board.kicad_pcb> [--fab ...] [--allow-unrouted] [--no-drc] [--no-floor] [--no-copper]
                         [--baseline REF.kicad_pcb | git:REV] [--gate NAME=LIMIT] [--report r.md] [--json r.json]
 
@@ -11,8 +12,13 @@ apply   writes the fab's minimums into the project's Board Setup constraints, a 
         rules into <project>.kicad_dru (fab rules Board Setup has no field for, plus the 45-degree corner
         rule), forces the copper-safety checks to error severity, optionally raises the Default net class
         to the design values, sets the solder-mask minimum web in the board's setup, turns teardrops on for
-        every netted pad and via (and as the project default), and records the stack-up's layer roles. It
-        then proves KiCad loads the rules file (KiCad silently ignores a rules file it cannot parse).
+        every netted pad and via (and in KiCad's Edit Teardrops dialog), and records the stack-up's layer roles.
+        It then proves KiCad loads the rules file (KiCad silently ignores a rules file it cannot parse).
+
+teardrops  turns the teardrop flags on again, with the exclusions `apply` recorded. KiCad 10 has no default for
+        new items: each via the router places or shoves, and each pad from the library, comes in with teardrops
+        off. The kit's pre-commit hook runs this on each staged board. --check changes nothing and exits 1
+        when a flag is wrong. KiCad draws the shapes at the next zone fill.
 
 check   shorts and clearance: KiCad DRC on a temporary copy of the project with every copper-safety check
         forced to error, DRC exclusions of those checks removed, and all errors per track reported; then a
@@ -935,8 +941,8 @@ def cmd_apply(a):
     print(f"  copper-safety checks set to error: {', '.join(COPPER_SAFETY)}; corners: track_angle min {MIN_CORNER}")
     print("  stack-up roles: " + (" ".join(f"{l}={r}" for l, r in roles.items()) if roles
                                   else f"none (no template for {len(cu)} layers: pass --stackup)"))
-    print(f"  teardrops: {td}" + ("" if a.no_teardrops else f"; {td_changed} pad/via flag(s) changed. Draw them in KiCad: "
-                                  "Edit > Edit Teardrops (Apply), then save; check confirms they exist"))
+    print(f"  teardrops: {td}" + ("" if a.no_teardrops else f"; {td_changed} pad/via flag(s) changed. KiCad draws them "
+                                  "at the next zone fill; check confirms they exist"))
     print(f"  design values for net classes: track {design['track']} / clearance {design['clearance']} / via {design['via_drill']}/{design['via_diameter']} mm"
           + ("" if a.netclasses else "  (use --netclasses to write them to Default)"))
     cli = find_cli(a.kicad_cli)
@@ -947,6 +953,34 @@ def cmd_apply(a):
             sys.exit(1)
     elif not cli:
         print("  kicad-cli not found: rules file not validated (set --kicad-cli or $KICAD_CLI)")
+
+
+def cmd_teardrops(a):
+    """Teardrop flags on every netted pad and via, off on the excluded nets and classes (as `apply` recorded them,
+    unless given). Returns 1 with --check when a flag is wrong, else 0."""
+    import copper
+    pro, board, dru = project_paths(a.board)
+    on, exclude, classes = managed_teardrops(dru)
+    if a.teardrop_exclude is not None:
+        exclude = a.teardrop_exclude or None
+    if a.teardrop_classes is not None:
+        classes = a.teardrop_classes
+    name = os.path.basename(board)
+    if not on:
+        print(f"{name}: teardrops off (apply --no-teardrops); nothing to do")
+        return 0
+    with open(board, encoding="utf-8", newline="") as f:
+        text = f.read()
+    new, n = copper.set_teardrops(text, exclude, copper.class_skip(pro, classes))
+    if a.check:
+        print(f"{name}: {n} pad/via teardrop flag(s) wrong" + (f"; run: pcb_rules.py teardrops {a.board}" if n else ""))
+        return 1 if n else 0
+    if n:
+        with open(board, "w", encoding="utf-8", newline="") as f:
+            f.write(new)
+    print(f"{name}: {n} pad/via teardrop flag(s) changed" + (". KiCad draws them at the next zone fill; "
+          "reload the board if it is open, or its next save undoes this" if n else ""))
+    return 0
 
 
 # ----------------------------------------------------------------------------------------------- check
@@ -1169,6 +1203,12 @@ def main():
     p.add_argument("--teardrop-exclude", metavar="REGEX", help="nets that must not get teardrops (e.g. RF lines: 'RF|ANT')")
     p.add_argument("--teardrop-classes", default=TD_CLASSES, metavar="PATTERNS",
                    help=f"net classes without teardrops, comma-separated wildcards (default {TD_CLASSES}; '' for none)")
+    t = sub.add_parser("teardrops", help="turn teardrop flags on again (KiCad 10 places new vias without them)")
+    t.add_argument("board")
+    t.add_argument("--check", action="store_true", help="change nothing; exit 1 when a flag is wrong")
+    t.add_argument("--teardrop-exclude", metavar="REGEX", help="nets without teardrops (default: what apply recorded)")
+    t.add_argument("--teardrop-classes", metavar="PATTERNS",
+                   help=f"net classes without teardrops (default: what apply recorded, else {TD_CLASSES})")
     c = sub.add_parser("check", help="shorts/clearance + DRC + layout-quality gate")
     c.add_argument("board")
     c.add_argument("--fab", help="fab profile(s) for the fab-floor check (default: the ones `apply` recorded)")
@@ -1191,6 +1231,8 @@ def main():
     if a.cmd == "apply":
         cmd_apply(a)
         return 0
+    if a.cmd == "teardrops":
+        return cmd_teardrops(a)
     return cmd_check(a)
 
 

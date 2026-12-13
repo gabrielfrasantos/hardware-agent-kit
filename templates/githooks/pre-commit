@@ -1,0 +1,33 @@
+#!/bin/sh
+# hardware-agent-kit pre-commit hook (D45). Synced from the kit: do not edit here.
+# KiCad 10 places each new or shoved via, and each pad from the library, with teardrops off.
+# This turns the flags on again in each staged board, as pcb_rules.py apply recorded them.
+# Install once per clone: git config core.hooksPath .githooks
+# Skip once: git commit --no-verify
+script=.claude/skills/pcb-design-rules/scripts/pcb_rules.py
+[ -f "$script" ] || exit 0
+boards=$(git diff --cached --name-only --diff-filter=ACMR -- '*.kicad_pcb')
+[ -n "$boards" ] || exit 0
+py=
+for c in python3 python "py -3"; do
+    if $c -c "import sys; sys.exit(sys.version_info < (3, 8))" >/dev/null 2>&1; then py=$c; break; fi
+done
+if [ -z "$py" ]; then
+    echo "pre-commit: no Python 3 found; teardrop flags not set (CI checks them)" >&2
+    exit 0
+fi
+fail=0
+while IFS= read -r board; do
+    if ! git diff --quiet -- "$board"; then
+        # Unstaged edits too: staging the file would commit them. Check only.
+        if ! $py "$script" teardrops "$board" --check; then
+            echo "pre-commit: $board has unstaged edits. Stage them, or run: $py $script teardrops $board" >&2
+            fail=1
+        fi
+        continue
+    fi
+    $py "$script" teardrops "$board" && git add -- "$board" || fail=1
+done <<LIST
+$boards
+LIST
+exit $fail

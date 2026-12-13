@@ -32,3 +32,4 @@ reference/
 .claude/skills/
 .claude/agents/
 .github/
+.githooks/

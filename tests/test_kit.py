@@ -1,4 +1,5 @@
 """hardware_agent_kit.py: sync, scaffold and verify a consumer end to end."""
+import os
 import pathlib
 import shutil
 import subprocess
@@ -61,6 +62,29 @@ class Kit(unittest.TestCase):
         (cache / "route.cpython-313.pyc").write_bytes(b"")
         self.assertEqual(self.sync("--bundles", "core").returncode, 0)
         self.assertTrue(cache.parent.exists(), "core keeps pcb-routing")
+
+    @unittest.skipUnless(shutil.which("git") and shutil.which("sh"), "needs git and sh")
+    def test_pre_commit_hook_turns_teardrops_on(self):
+        self.assertEqual(self.sync("--bundles", "core").returncode, 0)
+        hook = self.repo / ".githooks/pre-commit"
+        self.assertTrue(os.access(hook, os.X_OK))
+        board = self.repo / "b.kicad_pcb"
+        via = '\t(via\n\t\t(at 1 1)\n\t\t(size 0.6)\n\t\t(drill 0.3)\n\t\t(layers "F.Cu" "B.Cu")\n' \
+              '\t\t(net "GND")\n\t\t(uuid "v1")\n\t)\n'
+        board.write_text('(kicad_pcb\n\t(version 20250000)\n\t(generator "pcbnew")\n' + via + ')\n')
+        git = lambda *a: subprocess.run(["git", "-C", str(self.repo), *a], capture_output=True, text=True)
+        git("init", "-q")
+        git("add", "b.kicad_pcb")
+        r = subprocess.run(["sh", str(hook)], cwd=self.repo, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("(enabled yes)", git("show", ":b.kicad_pcb").stdout)
+        board.write_text(board.read_text().replace("\t(via", via.replace("v1", "v2") + "\t(via", 1))
+        git("add", "b.kicad_pcb")
+        with board.open("a") as f:                     # unstaged edits: check only, never stage them
+            f.write("\n")
+        r = subprocess.run(["sh", str(hook)], cwd=self.repo, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("unstaged edits", r.stderr)
 
     def test_resync_is_idempotent(self):
         self.sync("--bundles", "core")
