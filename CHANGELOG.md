@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.4.0](https://github.com/gabrielfrasantos/hardware-agent-kit/compare/v0.3.0...v0.4.0) (2026-12-13)
+
+
+### Features
+
+* add a documentation policy and a decision-row limit (D44) ([#51](https://github.com/gabrielfrasantos/hardware-agent-kit/issues/51)) ([b9cf858](https://github.com/gabrielfrasantos/hardware-agent-kit/commit/b9cf858ea04756e90d8d2e8093e6671e8da25753))
+* **pcb-design-rules:** clean up tracks and vias headless, with jogs ([#54](https://github.com/gabrielfrasantos/hardware-agent-kit/issues/54)) ([0410398](https://github.com/gabrielfrasantos/hardware-agent-kit/commit/0410398c651ea982bca4341a7153d3856d56bba7))
+* **pcb-design-rules:** keep teardrops on with a command and a pre-commit hook ([#53](https://github.com/gabrielfrasantos/hardware-agent-kit/issues/53)) ([eed4826](https://github.com/gabrielfrasantos/hardware-agent-kit/commit/eed4826286a4057c6646078e7ee1596972b0ad25))
+
 ## [0.3.0](https://github.com/gabrielfrasantos/hardware-agent-kit/compare/v0.2.0...v0.3.0) (2026-12-11)
 
 
