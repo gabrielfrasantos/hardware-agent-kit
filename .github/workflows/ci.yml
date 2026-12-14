@@ -90,6 +90,12 @@ jobs:
           /usr/bin/python3 -m venv --system-site-packages .venv
           .venv/bin/pip install --quiet -r requirements.txt
           kicad-cli version
+      - name: Planted faults are caught (routed boards saved by KiCad 10)
+        env:
+          KIT_REQUIRE_KICAD: "1"
+        run: |
+          .venv/bin/pip install --quiet pytest
+          .venv/bin/python -m pytest -q tests/test_fault_fixture.py
       - name: Sync the kit into the example (the consumer path)
         run: python3 scripts/hardware_agent_kit.py sync examples/stepper-ble && python3 scripts/hardware_agent_kit.py verify examples/stepper-ble
       - name: Rebuild the schematic from its source; same circuit as committed
