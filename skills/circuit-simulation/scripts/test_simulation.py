@@ -111,5 +111,40 @@ class Wrdata(unittest.TestCase):
         self.assertAlmostEqual(math.degrees(np.angle(out["v(out)"][i])), -45, places=1)
 
 
+class NgspiceFailures(unittest.TestCase):
+    """A fake ngspice writes part of the output and then fails in one of the ways the real one does."""
+
+    def run_fake(self, code, log):
+        import os
+        from unittest import mock
+        work = tempfile.mkdtemp()
+
+        def fake(cmd, cwd, **kw):
+            data = next(l.split()[1] for l in (pathlib.Path(cwd) / "circuit.cir").read_text().splitlines()
+                        if l.startswith("wrdata"))
+            pathlib.Path(data).write_text("time v(out)\n0 0\n1e-9 0.5\n")
+            (pathlib.Path(cwd) / "run.log").write_text(log)
+            return mock.Mock(returncode=code, stderr="")
+
+        with mock.patch.object(spice.subprocess, "run", fake):
+            return spice.run("t", "R1 out 0 1k\n", ["v(out)"], "tran 1n 10n", work=os.path.join(work, "w"))
+
+    def test_clean_run_returns_data(self):
+        out = self.run_fake(0, "Circuit: * t\nNo. of Data Rows : 2\n")
+        self.assertEqual(len(out["v(out)"]), 2)
+
+    def test_aborted_analysis_with_exit_0_raises(self):
+        with self.assertRaisesRegex(RuntimeError, "aborted"):
+            self.run_fake(0, "doAnalyses: TRAN:  Timestep too small; time = 1e-09\nrun simulation(s) aborted\n")
+
+    def test_error_line_raises(self):
+        with self.assertRaisesRegex(RuntimeError, "Error"):
+            self.run_fake(0, "Error: no such vector v(out2)\n")
+
+    def test_nonzero_exit_raises_even_with_data(self):
+        with self.assertRaisesRegex(RuntimeError, "exit 1"):
+            self.run_fake(1, "Circuit: * t\n")
+
+
 if __name__ == "__main__":
     unittest.main()

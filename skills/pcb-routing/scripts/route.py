@@ -18,8 +18,8 @@ import  adds the session's (.ses) new tracks and vias to the board; the tracks a
         routed); Freerouting draws 90-degree corners even with 45-degree snapping.
 run     dsn, Freerouting (java -jar, no GUI), import. Then run pcb_rules.py apply (teardrops on the new vias),
         refill the zones and run the gates: the router knows clearances and widths, not the house style.
-fetch   downloads Freerouting's executable jar from Maven Central into ~/.cache/hardware-design/ and checks its
-        SHA-1. Freerouting is GPL-3.0 and runs as a separate program; 2.5.0 needs Java 25.
+fetch   downloads Freerouting's executable jar from Maven Central into ~/.cache/hardware-agent-kit/ and checks its
+        SHA-256 against the one kept in this file (also for a cached jar). Freerouting is GPL-3.0 and runs as a separate program; 2.5.0 needs Java 25.
 
 Front-side footprints only: a footprint on the back side stops dsn with an error.
 """
@@ -48,6 +48,10 @@ import pcb_rules as R  # noqa: E402
 UM = 1000.0
 FREEROUTING_VERSION = "2.5.0"
 MAVEN = "https://repo1.maven.org/maven2/app/freerouting/freerouting/{v}/freerouting-{v}-executable.jar"
+# SHA-256 of the executable jar, kept here, not fetched beside it: a server that serves a changed jar can serve a
+# matching hash too. 2.5.0: the jar from Maven Central on 2026-12-14, whose SHA-1 matched Maven's published
+# a9133705bd3f589ddcaa2acce4dbcfd2cd8ac640. A new FREEROUTING_VERSION needs its own entry.
+FREEROUTING_SHA256 = {"2.5.0": "7f8c62471f46ccd165bd0e1d20096404602d56d0480af2da59f31b8c5224a976"}
 CACHE = os.path.join(os.path.expanduser("~"), ".cache", "hardware-agent-kit")
 NS = uuid.UUID("0b6d2b0e-8f0e-4a51-9bd3-7d3c1c4f2a11")
 
@@ -549,22 +553,33 @@ def _esc(s):
 
 
 # ------------------------------------------------------------------------------------------------- running
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
 def fetch(version=FREEROUTING_VERSION):
+    """The cached jar, downloaded if needed. Both are checked against FREEROUTING_SHA256, so a corrupt or replaced
+    jar never runs."""
+    want = FREEROUTING_SHA256.get(version)
+    if not want:
+        sys.exit(f"Freerouting {version}: no SHA-256 in route.py (FREEROUTING_SHA256); add it before fetching")
     os.makedirs(CACHE, exist_ok=True)
     path = os.path.join(CACHE, f"freerouting-{version}.jar")
     if os.path.exists(path):
-        return path
-    url = MAVEN.format(v=version)
-    with urllib.request.urlopen(url + ".sha1", timeout=60) as r:
-        want = r.read().decode().split()[0].strip()
+        if sha256(path) == want:
+            return path
+        os.remove(path)                     # corrupt or replaced: download again
     tmp = path + ".part"
-    with urllib.request.urlopen(url, timeout=600) as r, open(tmp, "wb") as f:
+    with urllib.request.urlopen(MAVEN.format(v=version), timeout=600) as r, open(tmp, "wb") as f:
         shutil.copyfileobj(r, f)
-    with open(tmp, "rb") as f:
-        got = hashlib.sha1(f.read()).hexdigest()
+    got = sha256(tmp)
     if got != want:
         os.remove(tmp)
-        sys.exit(f"Freerouting download: SHA-1 {got} does not match Maven Central's {want}")
+        sys.exit(f"Freerouting download: SHA-256 {got} is not the {want} recorded in route.py")
     os.replace(tmp, path)
     return path
 
@@ -613,7 +628,7 @@ def cmd_run(a):
     jar = a.freerouting or os.environ.get("FREEROUTING_JAR") or (fetch() if a.fetch else None)
     if not jar:
         cached = os.path.join(CACHE, f"freerouting-{FREEROUTING_VERSION}.jar")
-        jar = cached if os.path.exists(cached) else None
+        jar = fetch() if os.path.exists(cached) else None       # fetch() checks the cached jar's SHA-256
     if not jar:
         sys.exit("Freerouting jar not found: pass --freerouting JAR, set $FREEROUTING_JAR, or add --fetch")
     java = find_java(a.java)

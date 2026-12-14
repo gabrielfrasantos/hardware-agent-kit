@@ -51,7 +51,7 @@ def load_profile(name):
         names = sorted(f[:-5] for f in os.listdir(PROFILE_DIR) if f.endswith(".json"))
         sys.exit(f"unknown assembly profile '{name}'; available: {', '.join(names)}")
     with open(path) as f:
-        return json.load(f)
+        return G.R.warn_if_stale(json.load(f), f"assembly profile {name}")
 
 
 def package_class(lib, npads):

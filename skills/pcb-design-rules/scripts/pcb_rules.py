@@ -112,12 +112,37 @@ def list_profiles():
     return sorted(f[:-5] for f in os.listdir(PROFILE_DIR) if f.endswith(".json") and f != "stackups.json")
 
 
+STALE_DAYS = 180   # rule of thumb: fabs change capabilities and fees a few times a year
+
+
+def age_warning(profile, what, today=None, limit=STALE_DAYS):
+    """A warning when a vendor-data file's `fetched` date is more than `limit` days old (or missing), else None."""
+    import datetime
+    today = today or datetime.date.today()
+    try:
+        days = (today - datetime.date.fromisoformat(str(profile.get("fetched", "")))).days
+    except ValueError:
+        return f"{what}: no valid 'fetched' date; check its numbers against the source"
+    if days > limit:
+        return (f"{what}: data fetched {profile['fetched']}, {days} days ago (over {limit}); check it against "
+                f"{(profile.get('sources') or ['the source'])[0]} and update the file")
+    return None
+
+
+def warn_if_stale(profile, what):
+    """age_warning on stderr, so a report on stdout stays clean."""
+    msg = age_warning(profile, what)
+    if msg:
+        print(f"warning: {msg}", file=sys.stderr)
+    return profile
+
+
 def load_profile(name):
     path = os.path.join(PROFILE_DIR, name + ".json")
     if not os.path.exists(path):
         sys.exit(f"unknown fab profile '{name}'; available: {', '.join(list_profiles())}")
     with open(path) as f:
-        return json.load(f)
+        return warn_if_stale(json.load(f), f"fab profile {name}")
 
 
 def combined_rules(fabs, layers):

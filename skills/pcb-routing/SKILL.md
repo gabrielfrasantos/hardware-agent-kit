@@ -17,7 +17,7 @@ So it never gets those nets (D17: the owner routes the critical ones; the router
 The script is `scripts/route.py`. It shares the board parser of `pcb-design-rules` (`../pcb-design-rules/scripts`), so sync the `core` bundle. It needs `shapely`, Java and the Freerouting jar:
 - **Freerouting:** 2.5.0, GPL-3.0. It is a separate program, not part of this kit.
 - **Java:** 2.5.0 needs Java 25.
-- **Getting the jar:** `route.py fetch` downloads it from Maven Central and checks its SHA-1.
+- **Getting the jar:** `route.py fetch` downloads it from Maven Central and checks its SHA-256 against the one kept in `route.py`, not one from the same server. A cached jar is checked again before each run.
 
 ## 1. Why a DSN writer of our own
 

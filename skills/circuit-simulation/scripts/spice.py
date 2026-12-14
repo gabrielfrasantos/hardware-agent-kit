@@ -14,6 +14,7 @@ it is included. pspice=True writes a .spiceinit with
 model files. read_wrdata() parses the file alone. margins() reads a loop gain sampled over frequency.
 """
 
+import re
 import subprocess
 from pathlib import Path
 
@@ -41,6 +42,9 @@ def read_wrdata(text, complex_vectors=False):
     return out
 
 
+ABORT = re.compile(r"simulation\(s\) aborted|timestep too small|^\s*error\b.*$", re.I | re.M)
+
+
 def run(name, netlist, vectors, analysis, work="simulation/work", models=None, pspice=False, timeout=600):
     folder = Path(work) / name
     folder.mkdir(parents=True, exist_ok=True)
@@ -53,9 +57,14 @@ def run(name, netlist, vectors, analysis, work="simulation/work", models=None, p
     (folder / "circuit.cir").write_text(f"* {name}\n{head}{netlist}{control}", encoding="utf-8")
     result = subprocess.run(["ngspice", "-b", "-o", "run.log", "circuit.cir"], cwd=folder,
                             capture_output=True, text=True, timeout=timeout)
-    if not data.exists():
-        log = (folder / "run.log").read_text(errors="replace")[-3000:] if (folder / "run.log").exists() else ""
-        raise RuntimeError(f"ngspice failed for {name}:\n{log}\n{result.stderr[-1000:]}")
+    log = (folder / "run.log").read_text(errors="replace") if (folder / "run.log").exists() else ""
+    # ngspice can write part of a transient and still exit 0 after an aborted analysis (and exits 0 on a netlist
+    # error too), so the log decides as well as the exit code: partial data is never returned as a result.
+    aborted = ABORT.search(log)
+    if result.returncode != 0 or aborted or not data.exists():
+        why = (f"exit {result.returncode}" if result.returncode else
+               f"'{aborted.group(0).strip()}' in run.log" if aborted else "no output written")
+        raise RuntimeError(f"ngspice failed for {name} ({why}):\n{log[-3000:]}\n{result.stderr[-1000:]}")
     is_ac = analysis.strip().lower().startswith("ac")
     return read_wrdata(data.read_text(), complex_vectors=is_ac)
 

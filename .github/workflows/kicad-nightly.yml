@@ -40,7 +40,7 @@ jobs:
             cp "$src" ~/.config/kicad/$ver/
           done
           python3 -m venv .venv
-          .venv/bin/pip install --quiet -r requirements.txt
+          .venv/bin/pip install --quiet -r requirements.txt -c constraints.txt
       - name: Gates on the example
         working-directory: examples/stepper-ble
         env:

@@ -42,8 +42,9 @@ COPPER = ("F.Cu", "B.Cu", "*.Cu")
 
 
 def load_profile(path=PROFILE):
+    import pcb_rules
     with open(path, encoding="utf-8") as f:
-        return json.load(f)
+        return pcb_rules.warn_if_stale(json.load(f), os.path.basename(str(path)))
 
 
 def joints(pcb):

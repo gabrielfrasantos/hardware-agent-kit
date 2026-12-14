@@ -242,5 +242,30 @@ class ErcSafety(unittest.TestCase):
         self.assertEqual(pcb_rules.force_erc_safety(pro + ".missing"), ([], 0))
 
 
+class StaleData(unittest.TestCase):
+    def test_age_warning(self):
+        import datetime
+        prof = {"fetched": "2026-01-01", "sources": ["https://fab.example/capabilities"]}
+        day = datetime.date(2026, 1, 1)
+        self.assertIsNone(pcb_rules.age_warning(prof, "p", today=day + datetime.timedelta(days=180)))
+        msg = pcb_rules.age_warning(prof, "p", today=day + datetime.timedelta(days=181))
+        self.assertIn("181 days ago", msg)
+        self.assertIn("https://fab.example/capabilities", msg)
+        self.assertIn("no valid 'fetched'", pcb_rules.age_warning({}, "p"))
+
+    def test_every_vendor_file_has_a_fetched_date(self):
+        import datetime
+        import glob
+        import json
+        skills = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+        files = glob.glob(os.path.join(skills, "*", "profiles", "**", "*.json"), recursive=True)
+        self.assertTrue(files)
+        for f in files:
+            with open(f) as fh:
+                data = json.load(fh)
+            if "fetched" in data or "sources" in data:
+                datetime.date.fromisoformat(data["fetched"])     # a typo would silence the warning
+
+
 if __name__ == "__main__":
     unittest.main()

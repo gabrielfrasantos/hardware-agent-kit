@@ -29,7 +29,7 @@ EPS = 1e-6
 
 def load_profile(path=PROFILE):
     with open(path, encoding="utf-8") as f:
-        return json.load(f)
+        return R.warn_if_stale(json.load(f), os.path.basename(str(path)))
 
 
 def _num(node, key, default=None):
