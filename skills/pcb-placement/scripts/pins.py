@@ -106,9 +106,13 @@ def pins_from_csv(path):
 
 
 def pins_from_schematic(board_path, ref):
-    """{pad number: {name, alternates}} from the symbol of `ref` embedded in the project's schematics."""
+    """{pad number: {name, alternates}} from the symbol of `ref` embedded in the project's schematics: the sheets the
+    root schematic (<board>.kicad_sch) reaches, or every .kicad_sch in the folder when there is no root of that name."""
     folder = os.path.dirname(os.path.abspath(board_path))
-    for sch in sorted(glob.glob(os.path.join(folder, "**", "*.kicad_sch"), recursive=True)):
+    root_sch = os.path.splitext(os.path.abspath(board_path))[0] + ".kicad_sch"
+    sheets = R.sheet_files(root_sch) if os.path.exists(root_sch) else \
+        sorted(glob.glob(os.path.join(folder, "**", "*.kicad_sch"), recursive=True))
+    for sch in sheets:
         with open(sch, encoding="utf-8") as f:
             text = f.read()
         if f'"{ref}"' not in text:

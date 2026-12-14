@@ -57,7 +57,7 @@ OPAQUE = {"primitives", "model"}                                 # coordinates i
 
 
 # ------------------------------------------------------------------------------------------------- text
-_TOK = re.compile(r'\(|\)|"(?:[^"\\]|\\.)*"|[^\s()"]+')
+_TOK = R.TOKEN       # the core's tokenizer (D13)
 
 
 def tree(text, start=0):
@@ -117,12 +117,7 @@ def fmt(v):
     return "0" if s in ("", "-0") else s
 
 
-def quote(s):
-    return '"' + str(s).replace("\\", "\\\\").replace('"', '\\"') + '"'
-
-
-def unquote(t):
-    return t[1:-1].replace('\\"', '"').replace("\\\\", "\\") if t.startswith('"') else t
+quote, unquote = R.quote, R.unquote      # the core's string coding, so a value reads the same in every script
 
 
 def norm_angle(a):
@@ -262,6 +257,7 @@ def _poly_points(pts):
 
 
 def _net(node):
+    """The net's raw name ({slash} kept): block files map raw names and write them back (pcb_rules.net_name)."""
     n = R.child(node, "net")
     return str(n[1]) if n and len(n) > 1 else ""
 

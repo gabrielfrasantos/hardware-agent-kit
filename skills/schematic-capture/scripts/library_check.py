@@ -12,7 +12,6 @@ in the board, so it checks exactly what was placed.
 Exit 1 when any is found. Run it after Update PCB from Schematic and before layout review.
 """
 import argparse
-import glob
 import json
 import os
 import sys
@@ -28,10 +27,10 @@ def _yes(node, key, default=True):
 
 
 def schematic_parts(root_sch):
-    """{ref: {lib_id, units, fields, in_bom, dnp, on_board}} and {lib_id: {unit: {pin numbers}}} over every sheet."""
-    folder = os.path.dirname(os.path.abspath(root_sch))
+    """{ref: {lib_id, units, fields, in_bom, dnp, on_board}} and {lib_id: {unit: {pin numbers}}} over the sheets the
+    root schematic reaches (pcb_rules.sheet_files): a stray .kicad_sch in the folder is not read."""
     parts, libs = {}, {}
-    for path in sorted(glob.glob(os.path.join(folder, "**", "*.kicad_sch"), recursive=True)):
+    for path in R.sheet_files(root_sch):
         with open(path, encoding="utf-8") as f:
             root = R.parse_sexpr(f.read())
         ls = R.child(root, "lib_symbols")

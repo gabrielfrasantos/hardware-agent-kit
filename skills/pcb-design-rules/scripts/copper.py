@@ -37,7 +37,6 @@ except ImportError as e:                   # pragma: no cover
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STACKUPS = os.path.join(HERE, "..", "profiles", "stackups.json")
-GROUND = re.compile(r"^(GND|AGND|DGND|PGND|GNDA|GNDD|GNDPWR|VSS|GND_\w+|\w+_GND|EARTH|0V)$", re.I)
 MIN_PIECE_MM2 = 0.05     # fill slivers below this are ignored by the island and stitching checks
 PLANE_PIECE_MM2 = 1.0    # ground pieces below this do not count as a plane split
 GRID_MM = 0.5            # sampling grid for the stitching distance
@@ -50,8 +49,7 @@ TD_KEYS = [("best_length_ratio", "0.5"), ("max_length", "1"), ("best_width_ratio
            ("prefer_zone_connections", "yes")]
 
 
-def is_ground(net):
-    return bool(GROUND.match(net.rsplit("/", 1)[-1]))
+from nets import is_ground  # noqa: E402,F401  the one ground list (nets.GROUND), as every other check uses
 
 
 # ================================================================================================ apply
@@ -131,7 +129,8 @@ def set_teardrops(text, exclude=None, skip=None):
         m = re.search(r'\n\s*\(net "((?:[^"\\]|\\.)*)"\)', block)
         if not m or not m.group(1):
             return None
-        net = m.group(1).replace("{slash}", "/")
+        from pcb_rules import net_name, unquote       # here: pcb_rules imports this module
+        net = net_name(unquote('"' + m.group(1) + '"'))
         return not ((rx and rx.search(m.group(1))) or (skip and skip(net)))
 
     for kind, s, e in _blocks(text, 0, len(text)):
