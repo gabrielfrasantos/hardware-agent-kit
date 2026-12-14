@@ -1,0 +1,65 @@
+{
+  "name": "jlcpcb-pcb",
+  "title": "JLCPCB bare-PCB cost drivers: board features that leave the cheapest standard order",
+  "fetched": "2026-12-14",
+  "sources": [
+    "https://jlcpcb.com/capabilities/pcb-capabilities (Rigid PCB Capabilities page and its FAQ)"
+  ],
+  "notes": [
+    "The page publishes which features cost more, not the prices. The price is on the quote. pcb_cost.py names the drivers; it does not price them.",
+    "Via sizes the page lists: 0.10/0.15 mm holes cost more at any diameter, 0.20/0.25 mm holes cost more below a 0.45 mm diameter. pcb_cost.py reads a hole below 0.20 mm as the first case and one below 0.30 mm as the second (derived: the page lists only those sizes; 0.30 mm is the first size with no surcharge).",
+    "Re-check the page before ordering: the options change."
+  ],
+  "via_drill_surcharge_below": 0.2,
+  "via_small_drill_below": 0.3,
+  "via_small_diameter_below": 0.45,
+  "standard_min_drill": 0.15,
+  "via_in_pad_default_from_layers": 6,
+  "impedance_control_from_layers": 4,
+  "castellated_min_board": [10, 10],
+  "min_board": [3, 3],
+  "standard_outer_cu_mm": 0.035,
+  "standard_inner_cu_mm": 0.0152,
+  "drivers": {
+    "via_surcharge": {
+      "class": "surcharge",
+      "quote": "0.1mm or 0.15mm hole size with any size via diameter, and 0.2mm or 0.25mm hole size with via diameter less than 0.45mm, will cost more.",
+      "fix": "Use 0.30/0.60 mm vias (the pcb-design-rules design values). Keep smaller vias only where a fine-pitch part needs them, and accept the surcharge for the whole board."
+    },
+    "small_drill": {
+      "class": "surcharge",
+      "quote": "Min. drill diameter for 2- or more-layer PCBs is 0.1 mm (more costly!) ... 0.1mm microvias only available for board thickness <=1mm; ENIG/OSP surface finish required",
+      "fix": "Use holes of 0.15 mm or more; 0.30 mm for vias."
+    },
+    "advanced_vias": {
+      "class": "surcharge",
+      "quote": "Advanced options such as blind/buried vias, HDI (laser vias), heavy copper (up to 3oz), and tight impedance control ... may increase both cost and production time.",
+      "fix": "Use through vias unless the escape routing of a part needs blind or micro vias."
+    },
+    "heavy_copper": {
+      "class": "surcharge",
+      "quote": "Advanced options such as ... heavy copper (up to 3oz) ... may increase both cost and production time. Finished copper weight of inner layer is 0.5oz by default.",
+      "fix": "Size high-current paths with pcb-copper at the standard weight first (wider copper, pours on both outer layers, parallel layers). Use heavier copper only where width cannot grow."
+    },
+    "via_in_pad": {
+      "class": "option",
+      "quote": "Via-in-Pad Process: Epoxy Filled & Capped / Copper paste Filled & Capped ... This process is the default for 6-layer and above multilayer boards.",
+      "fix": "Below 6 layers, move the via out of the pad with a short neck, unless the part's datasheet asks for vias in its thermal pad (then order the process)."
+    },
+    "castellated": {
+      "class": "option",
+      "quote": "Castellated holes ... Min. PCB size: 10 x 10 mm; Min. PCB thickness: 0.6 mm",
+      "fix": "Use castellated holes only for a module soldered onto a carrier board."
+    },
+    "layers": {
+      "class": "info",
+      "quote": "Layers from 1 to 6 offer the optimal balance between cost, lead time, and reliability. Controlled Impedance: 4/6/8/.../32 layers.",
+      "fix": "Choose the layer count with the trade-off table in hardware-project §5.1. Impedance control is not offered on 2 layers."
+    },
+    "panel": {
+      "class": "info",
+      "quote": "Panelization is recommended for small-sized boards. Proper panelization significantly reduces unit cost by maximizing material utilization.",
+      "fix": "For small boards in volume, quote a panel (V-cut or mouse bites) against single boards."
+    }
+  }
+}
