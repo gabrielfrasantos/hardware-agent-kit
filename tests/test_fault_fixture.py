@@ -3,6 +3,8 @@
 
 faults.kicad_pcb has a C-D short, an A-B gap of 0.05 mm and a dangling stub on net A; clean.kicad_pcb is the same
 board without them. Each check must report exactly the planted faults on one and none on the other.
+erc/erc_silenced.kicad_sch has two unconnected pins in a project that sets that ERC check to "ignore": the review
+must still report them. A board saved with a stale zone fill must export the fill KiCad would make now.
 
 Without KiCad the geometry-only path runs. The KiCad DRC path needs kicad-cli: it is skipped when there is none,
 unless KIT_REQUIRE_KICAD=1 (CI's KiCad job), where a missing kicad-cli fails, so the DRC path can't be skipped
@@ -15,6 +17,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import contextlib
+import io
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -110,6 +114,93 @@ class KicadDrc(unittest.TestCase):
         self.assertEqual(data["checks"]["rules"]["status"], "completed")
         blockers = {f["check"] for f in data["findings"] if f["severity"] == "BLOCKER"}
         self.assertLessEqual({"shorts", "clearance_violations", "below_fab_minimum"}, blockers)
+
+
+@need_kicad
+class SilencedErc(unittest.TestCase):
+    """The project's ERC settings can't hide a connection error from the review."""
+
+    def setUp(self):
+        if not CLI:
+            self.fail("KIT_REQUIRE_KICAD=1 but kicad-cli was not found")
+
+    def test_ignored_check_is_run_anyway(self):
+        d = pathlib.Path(tempfile.mkdtemp())
+        shutil.copytree(FIX / "erc", d / "erc")
+        out = d / "review"
+        skip = "schematic,library,rules,netclasses,placement,blocks,cost,stock"
+        subprocess.run([sys.executable, str(REVIEW), str(d / "erc" / "erc_silenced.kicad_sch"), "--out", str(out),
+                        "--kicad-cli", CLI, "--skip", skip], capture_output=True, text=True)
+        data = json.loads((out / "findings.json").read_text())
+        self.assertEqual(data["checks"]["erc"]["status"], "completed")
+        pins = [f for f in data["findings"] if f["check"] == "erc:pin_not_connected"]
+        self.assertEqual([f["severity"] for f in pins], ["MAJOR", "MAJOR"])
+        note = [f for f in data["findings"] if f["check"] == "erc_settings"]
+        self.assertEqual(len(note), 1)
+        self.assertIn("pin_not_connected", note[0]["message"])
+        pro = json.loads((d / "erc" / "erc_silenced.kicad_pro").read_text())
+        self.assertEqual(pro["erc"]["rule_severities"], {"pin_not_connected": "ignore"}, "the project is untouched")
+
+
+@need_kicad
+class StaleFill(unittest.TestCase):
+    """A zone filled, then a track of another net added through it without a refill: the fill in the file shorts
+    the track. The fab Gerbers must show the fill KiCad makes now (the one check passed), not the saved one."""
+
+    ZONE = ('\t(zone (net "A") (layer "B.Cu") (uuid "2f000000-0000-4000-8000-000000000001") (hatch edge 0.5)\n'
+            '\t\t(connect_pads (clearance 0.3)) (min_thickness 0.25) (filled_areas_thickness no)\n'
+            '\t\t(fill yes (thermal_gap 0.5) (thermal_bridge_width 0.5))\n'
+            '\t\t(polygon (pts (xy 1 1) (xy 39 1) (xy 39 29) (xy 1 29))))\n')
+    TRACK = ('\t(segment (start 5 15) (end 35 15) (width 1) (layer "B.Cu") (net "B")'
+             ' (uuid "2f000000-0000-4000-8000-000000000002"))\n')
+
+    def setUp(self):
+        if not CLI:
+            self.fail("KIT_REQUIRE_KICAD=1 but kicad-cli was not found")
+
+    @staticmethod
+    def append(path, item):
+        text = path.read_text()
+        end = text.rstrip().rfind(")")
+        path.write_text(text[:end] + item + ")\n")
+
+    @staticmethod
+    def copper(folder):
+        """The bottom copper Gerber without the lines that change from run to run."""
+        f = next(pathlib.Path(folder).glob("*.gbl"))
+        return [l for l in f.read_text().splitlines() if not l.startswith(("%TF.CreationDate", "G04 Created"))]
+
+    def refill(self, board):
+        subprocess.run([CLI, "pcb", "drc", "--refill-zones", "--save-board", "-o", os.devnull, str(board)],
+                       capture_output=True, check=True)
+
+    def test_export_plots_a_fresh_fill(self):
+        sys.path.insert(0, str(SKILLS / "hardware-project" / "scripts"))
+        import export_jlcpcb as E
+        stale = copy_board("clean")
+        self.append(stale, self.ZONE)
+        self.refill(stale)
+        self.append(stale, self.TRACK)                      # saved without a refill: the fill is now stale
+        fresh = stale.parent / "fresh" / stale.name
+        fresh.parent.mkdir()
+        shutil.copy(stale, fresh)
+        self.refill(fresh)
+        saved = E.GERBER_DIR, E.PCB_FILE
+        E.GERBER_DIR, E.PCB_FILE = stale.parent / "gerbers", stale
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(E.export_gerbers(CLI), [])
+        finally:
+            E.GERBER_DIR, E.PCB_FILE = saved
+        ref = stale.parent / "ref"
+        subprocess.run([CLI, "pcb", "export", "gerbers", "-l", "B.Cu", "-o", str(ref) + os.sep, str(fresh)],
+                       capture_output=True, check=True)
+        plain = stale.parent / "plain"
+        subprocess.run([CLI, "pcb", "export", "gerbers", "-l", "B.Cu", "-o", str(plain) + os.sep, str(stale)],
+                       capture_output=True, check=True)
+        body = lambda lines: [l for l in lines if not l.startswith("%TF.ProjectId")]    # noqa: E731
+        self.assertNotEqual(body(self.copper(plain)), body(self.copper(ref)), "the saved fill must be stale")
+        self.assertEqual(body(self.copper(stale.parent / "gerbers")), body(self.copper(ref)))
 
 
 if __name__ == "__main__":

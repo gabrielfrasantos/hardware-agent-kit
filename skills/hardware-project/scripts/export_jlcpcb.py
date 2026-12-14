@@ -207,6 +207,7 @@ def export_gerbers(cli: str) -> list[str]:
     gerbers_ok = run(cli, ["pcb", "export", "gerbers",
               "-o", str(GERBER_DIR) + os.sep,
               "--layers", ",".join(gerber_layers),
+              "--check-zones",               # refill stale zones: plot what check passed
               "--subtract-soldermask",
               "--use-drill-file-origin",
               str(PCB_FILE)],

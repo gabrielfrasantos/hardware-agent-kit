@@ -9,11 +9,15 @@ faults.kicad_pcb  the same board with three planted faults:
                   - clearance: a net B jog 0.05 mm from net A (below every fab profile's minimum);
                   - dangling: a 3 mm stub on net A that ends nowhere.
 
-The boards are written as text, then `kicad-cli pcb upgrade --force` loads and saves each one, so the committed
-files are KiCad-saved KiCad 10 boards, not hand-written ones. Re-run after a KiCad format change.
+erc/erc_silenced.kicad_sch  one resistor with both pins unconnected (2 ERC errors), in a project
+                  (erc_silenced.kicad_pro) that sets pin_not_connected to "ignore", so plain ERC reports nothing.
+
+The files are written as text, then `kicad-cli pcb upgrade --force` (`sch upgrade`) loads and saves each one, so the
+committed files are KiCad-saved KiCad 10 files, not hand-written ones. Re-run after a KiCad format change.
 """
 
 import argparse
+import json
 import os
 import shutil
 import subprocess
@@ -66,6 +70,50 @@ def board(faults):
             + "".join(segs) + ")\n")
 
 
+SCH_UUID = "e5c00000-0000-4000-8000-000000000001"
+
+
+def schematic():
+    pin = ('(pin passive line (at 0 {y} {a}) (length 1.27) (name "~" (effects (font (size 1.27 1.27))))'
+           ' (number "{n}" (effects (font (size 1.27 1.27)))))')
+    prop = '(property "{k}" "{v}" (at {x} {y} 0) (effects (font (size 1.27 1.27)){h}))'
+    return ('(kicad_sch (version 20250114) (generator "eeschema") (generator_version "9.0")\n'
+            f'\t(uuid "{SCH_UUID}") (paper "A4")\n'
+            '\t(lib_symbols (symbol "Device:R" (pin_numbers (hide yes)) (pin_names (offset 0)) (exclude_from_sim no)'
+            ' (in_bom yes) (on_board yes)\n'
+            + "".join("\t\t" + prop.format(k=k, v=v, x=0, y=0, h=" (hide yes)" if k != "Reference" else "") + "\n"
+                      for k, v in (("Reference", "R"), ("Value", "R"), ("Footprint", ""), ("Datasheet", "~")))
+            + '\t\t(symbol "R_0_1" (rectangle (start -1.016 -2.54) (end 1.016 2.54) (stroke (width 0.254)'
+            ' (type default)) (fill (type none))))\n'
+            '\t\t(symbol "R_1_1" ' + pin.format(y=3.81, a=270, n=1) + " " + pin.format(y=-3.81, a=90, n=2) + ")))\n"
+            '\t(symbol (lib_id "Device:R") (at 101.6 76.2 0) (unit 1) (exclude_from_sim no) (in_bom yes)'
+            ' (on_board yes) (dnp no)\n\t\t(uuid "e5c00000-0000-4000-8000-000000000002")\n'
+            + "".join("\t\t" + prop.format(k=k, v=v, x=101.6, y=76.2, h=" (hide yes)" if k != "Reference" else "")
+                      + "\n" for k, v in (("Reference", "R1"), ("Value", "10k"), ("Footprint", ""),
+                                          ("Datasheet", "~")))
+            + '\t\t(pin "1" (uuid "e5c00000-0000-4000-8000-000000000003"))'
+            ' (pin "2" (uuid "e5c00000-0000-4000-8000-000000000004"))\n'
+            f'\t\t(instances (project "erc_silenced" (path "/{SCH_UUID}" (reference "R1") (unit 1)))))\n'
+            '\t(sheet_instances (path "/" (page "1"))))\n')
+
+
+def write_erc(cli):
+    d = os.path.join(HERE, "erc")
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, "erc_silenced.kicad_pro"), "w", encoding="utf-8") as f:
+        json.dump({"erc": {"rule_severities": {"pin_not_connected": "ignore"}},
+                   "meta": {"filename": "erc_silenced.kicad_pro", "version": 3}}, f, indent=2)
+        f.write("\n")
+    path = os.path.join(d, "erc_silenced.kicad_sch")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(schematic())
+    subprocess.run([cli, "sch", "upgrade", "--force", path], check=True)
+    for junk in ("erc_silenced.kicad_prl", "~erc_silenced.kicad_pro.lck", "~erc_silenced.kicad_sch.lck"):
+        if os.path.exists(os.path.join(d, junk)):
+            os.unlink(os.path.join(d, junk))
+    print("saved by KiCad:", os.path.relpath(path))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--kicad-cli", default=os.environ.get("KICAD_CLI") or shutil.which("kicad-cli"))
@@ -81,6 +129,7 @@ def main():
             if os.path.exists(os.path.join(HERE, junk)):
                 os.unlink(os.path.join(HERE, junk))
         print("saved by KiCad:", os.path.relpath(path))
+    write_erc(a.kicad_cli)
 
 
 if __name__ == "__main__":

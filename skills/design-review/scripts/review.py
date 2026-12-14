@@ -50,6 +50,8 @@ SKILLS = os.path.normpath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
 import checks as C  # noqa: E402
 import design as D  # noqa: E402
+sys.path.insert(0, os.path.join(SKILLS, "pcb-design-rules", "scripts"))     # the shared core (D13)
+import pcb_rules as R  # noqa: E402
 
 SEVERITY = ["BLOCKER", "MAJOR", "MINOR", "NOTE"]
 STEPS = ["schematic", "erc", "library", "rules", "netclasses", "placement", "blocks", "cost", "stock"]
@@ -130,11 +132,17 @@ def step_erc(cli, sch, out):
     if not cli or not sch:
         raise NotRun("missing_inputs", "needs kicad-cli and a schematic")
     path = os.path.join(out, "erc.json")
+    # ERC runs on a project copy where the project cannot silence a connection check (pcb_rules.ERC_SAFETY), as the
+    # rules step does for DRC's copper-safety checks.
+    tmp, sch_copy = R.project_copy(sch)
+    restored, excluded = R.force_erc_safety(os.path.splitext(sch_copy)[0] + ".kicad_pro")
     try:
-        r = subprocess.run([cli, "sch", "erc", "--format", "json", "--severity-all", "-o", path, sch],
+        r = subprocess.run([cli, "sch", "erc", "--format", "json", "--severity-all", "-o", path, sch_copy],
                            capture_output=True, text=True)
     except OSError as e:
         raise NotRun("failed", f"kicad-cli not runnable: {e}")
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
     # Without --exit-code-violations, kicad-cli exits 0 whatever ERC finds: any other code is the tool failing.
     if r.returncode != 0 or not os.path.exists(path):
         raise NotRun("failed", f"kicad-cli exit {r.returncode}: " + _tail(r.stdout + r.stderr, "no report written"))
@@ -144,6 +152,12 @@ def step_erc(cli, sch, out):
     except ValueError as e:
         raise NotRun("failed", f"unreadable ERC report: {e}")
     found = []
+    if restored or excluded:
+        found.append(finding("NOTE", "schematic", "erc_settings", os.path.basename(sch),
+                             "the project silences ERC connection checks; this review ran them anyway: "
+                             + ", ".join(([f"{', '.join(restored)} set to ignore or warning"] if restored else [])
+                                         + ([f"{excluded} exclusion(s) removed"] if excluded else [])),
+                             "KiCad ERC", "pcb_rules.force_erc_safety"))
     for sheet in data.get("sheets", []):
         for v in sheet.get("violations", []):
             sev = {"error": "MAJOR", "warning": "MINOR"}.get(v.get("severity"), "NOTE")

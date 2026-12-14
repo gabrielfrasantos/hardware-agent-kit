@@ -10,7 +10,7 @@ import pathlib
 import re
 import sys
 
-from shapely.geometry import MultiPoint, Polygon
+from shapely.geometry import MultiPoint, Point, Polygon, box
 from shapely.ops import polygonize, unary_union
 
 CORE = pathlib.Path(__file__).resolve().parents[2] / "pcb-design-rules" / "scripts"
@@ -77,7 +77,10 @@ def convex_hull(points):
 
 
 class Board:
-    """Footprints (reference, position, lock, side, pads with nets, courtyard hull) and the board outline."""
+    """Footprints (reference, position, lock, side, pads with nets, courtyard hull) and the board outline.
+
+    shape is the board as a shapely geometry, holes and cut-outs removed (None without an outline); outline is the
+    outer ring of its largest piece, as [(x, y)]. outline_open counts Edge.Cuts loops that don't close."""
 
     def __init__(self, path=None, text=None):
         if text is None:
@@ -86,7 +89,7 @@ class Board:
         root = R.parse_sexpr(text)
         self.net_names = {n[1]: n[2] for n in R.children(root, "net") if len(n) >= 3}
         self.footprints = [self._footprint(fp) for fp in R.children(root, "footprint")]
-        self.outline = self._outline(root)
+        self.shape, self.outline, self.outline_open = self._outline(root)
         self.keepouts = self._keepouts(root)
         self.vias = len(R.children(root, "via"))
         self.segments = len(R.children(root, "segment")) + len(R.children(root, "arc"))
@@ -132,15 +135,19 @@ class Board:
                     locked=R.is_locked(fp), pads=pads, hulls=hulls, courts=courts)
 
     def _outline(self, root):
-        segs = []
-        for g in root:
-            if not (isinstance(g, list) and g and str(g[0]).startswith("gr_") and _layer(g) == "Edge.Cuts"):
-                continue
-            pts = _shape_points(g)
-            if g[0] in ("gr_rect", "gr_poly", "gr_circle"):
-                pts = pts + pts[:1]
-            segs.extend(zip(pts, pts[1:]))
-        return chain(segs)
+        rings, open_loops = R.outline_rings(root)
+        shape = R.board_polygon(rings)
+        if shape is None or shape.is_empty:      # no closed loop: the drawings' bounding box stands in
+            pts = [p for ch in R.edge_cuts(root) for p in ch]
+            if not pts:
+                return None, [], open_loops
+            shape = box(*bbox(pts))
+        main = max(getattr(shape, "geoms", [shape]), key=lambda g: g.area)
+        return shape, [tuple(c) for c in main.exterior.coords[:-1]], open_loops
+
+    def on_board(self, x, y):
+        """The point is on the board: inside the outline and not in a hole or cut-out (edges count as on)."""
+        return self.shape is not None and self.shape.covers(Point(x, y))
 
     def _keepouts(self, root):
         """Rule areas that forbid footprints: [(sides, polygon)], sides a subset of {"F", "B"}."""
@@ -168,32 +175,6 @@ class Board:
 
     def by_ref(self):
         return {f["ref"]: f for f in self.footprints}
-
-
-def chain(segs, tol=1e-3):
-    """Join outline segments into one closed polygon. Falls back to the bounding box if they don't close."""
-    if not segs:
-        return []
-    left = list(segs)
-    poly = [left[0][0], left[0][1]]
-    left.pop(0)
-    while left:
-        end = poly[-1]
-        for i, (a, b) in enumerate(left):
-            if math.dist(a, end) < tol:
-                poly.append(b)
-                break
-            if math.dist(b, end) < tol:
-                poly.append(a)
-                break
-        else:
-            break
-        left.pop(i)
-    if left or math.dist(poly[0], poly[-1]) > tol:
-        xs = [p[0] for s in segs for p in s]
-        ys = [p[1] for s in segs for p in s]
-        return [(min(xs), min(ys)), (max(xs), min(ys)), (max(xs), max(ys)), (min(xs), max(ys))]
-    return poly[:-1]
 
 
 def inside(poly, x, y):

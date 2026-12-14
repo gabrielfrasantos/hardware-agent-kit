@@ -225,6 +225,7 @@ def export_pcb(cli: str) -> None:
     run(cli, ["pcb", "export", "gerbers",
               "-o", str(GERBER_DIR) + os.sep,
               "--layers", ",".join(gerber_layers),
+              "--check-zones",               # refill stale zones: plot what check passed
               "--no-protel-ext",
               str(PCB_FILE)],
         "Gerbers (layer by layer)")
@@ -298,7 +299,7 @@ def export_pcb_images(cli: str) -> None:
         if not run(cli, ["pcb", "export", "pdf",
                          "-o", str(IMAGE_DIR / fname),
                          "--layers", ",".join(layers),
-                         "--mode-single", "--scale", "0",
+                         "--mode-single", "--scale", "0", "--check-zones",
                          str(PCB_FILE)],
                    f"PCB view: {fname}"):
             continue

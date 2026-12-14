@@ -38,7 +38,7 @@ import urllib.request
 import uuid
 
 from shapely.geometry import LineString, Point, Polygon, box
-from shapely.ops import polygonize, unary_union
+from shapely.ops import unary_union
 from shapely import affinity
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -109,32 +109,11 @@ class Board:
         self.pro = os.path.splitext(path)[0] + ".kicad_pro"
 
     def outline(self):
-        lines = []
-        for kind in ("gr_line", "gr_rect", "gr_arc", "gr_poly", "gr_circle"):
-            for g in children(self.root, kind):
-                if (child(g, "layer") or [None, None])[1] != "Edge.Cuts":
-                    continue
-                if kind == "gr_line":
-                    s, e = child(g, "start"), child(g, "end")
-                    lines.append(LineString([(fnum(s[1]), fnum(s[2])), (fnum(e[1]), fnum(e[2]))]))
-                elif kind == "gr_rect":
-                    s, e = child(g, "start"), child(g, "end")
-                    return box(min(fnum(s[1]), fnum(e[1])), min(fnum(s[2]), fnum(e[2])),
-                               max(fnum(s[1]), fnum(e[1])), max(fnum(s[2]), fnum(e[2])))
-                elif kind == "gr_arc":
-                    s, m, e = (child(g, k) for k in ("start", "mid", "end"))
-                    lines.append(LineString(arc_points((fnum(s[1]), fnum(s[2])), (fnum(m[1]), fnum(m[2])),
-                                                       (fnum(e[1]), fnum(e[2])))))
-                elif kind == "gr_poly":
-                    return Polygon([(fnum(p[1]), fnum(p[2])) for p in children(child(g, "pts"), "xy")])
-                elif kind == "gr_circle":
-                    c, e = child(g, "center"), child(g, "end")
-                    r = math.dist((fnum(c[1]), fnum(c[2])), (fnum(e[1]), fnum(e[2])))
-                    return Point(fnum(c[1]), fnum(c[2])).buffer(r, 32)
-        polys = list(polygonize(unary_union(lines))) if lines else []
-        if not polys:
-            sys.exit("no board outline on Edge.Cuts")
-        return max(polys, key=lambda p: p.area)
+        """The board's largest piece, holes and cut-outs as interiors (core outline reader, pcb_rules)."""
+        shape = R.board_polygon(R.outline_rings(self.root)[0])
+        if shape is None or shape.is_empty:
+            sys.exit("no closed board outline on Edge.Cuts")
+        return max(getattr(shape, "geoms", [shape]), key=lambda p: p.area)
 
     def classes(self):
         """{net: (class name)}, {class: dict(width, clearance, via_d, via_drill)}"""
@@ -248,6 +227,9 @@ def export_dsn(b, keep=lambda n: True):
         out.append(f"    (layer {q(lay)} (type signal) (property (index {i})))")
     outline = b.outline()
     out.append("    (boundary (path pcb 0 " + " ".join(dsn_xy(x, y) for x, y in outline.exterior.coords) + "))")
+    for hole in outline.interiors:            # a hole or cut-out inside the board: no copper on any layer
+        ring = " ".join(dsn_xy(x, y) for x, y in hole.coords)
+        out += [f'    (keepout "" (polygon {q(lay)} 0 {ring}))' for lay in copper]
     zones = children(b.root, "zone") + [z for fp in b.footprints for z in children(fp, "zone")]
     for z in zones:
         pts = [(fnum(p[1]), fnum(p[2])) for poly in children(z, "polygon") for p in children(child(poly, "pts"), "xy")]

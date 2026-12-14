@@ -1,0 +1,11 @@
+{
+  "erc": {
+    "rule_severities": {
+      "pin_not_connected": "ignore"
+    }
+  },
+  "meta": {
+    "filename": "erc_silenced.kicad_pro",
+    "version": 3
+  }
+}
