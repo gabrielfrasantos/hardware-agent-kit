@@ -99,7 +99,7 @@ class Board:
         if not n or len(n) < 2:
             return ""
         name = n[2] if len(n) >= 3 else self.net_names.get(n[1], n[1])
-        return name.replace("{slash}", "/")
+        return R.net_name(name)
 
     def _footprint(self, fp):
         fx, fy, rot = R.footprint_place(fp)

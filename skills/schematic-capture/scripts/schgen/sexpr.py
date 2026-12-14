@@ -2,6 +2,12 @@
 
 Atoms keep their raw text. Strings are wrapped in Str so they are written back quoted.
 """
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "pcb-design-rules",
+                                "scripts"))
+import pcb_rules as R  # noqa: E402
 
 
 class Str(str):
@@ -29,31 +35,11 @@ def parse(text):
 
 
 def _tokens(text):
-    i, n = 0, len(text)
-    while i < n:
-        c = text[i]
-        if c in " \t\r\n":
-            i += 1
-        elif c in "()":
-            yield c
-            i += 1
-        elif c == '"':
-            j, out = i + 1, []
-            while text[j] != '"':
-                if text[j] == "\\":
-                    out.append({"n": "\n", "t": "\t"}.get(text[j + 1], text[j + 1]))
-                    j += 2
-                else:
-                    out.append(text[j])
-                    j += 1
-            yield Str("".join(out))
-            i = j + 1
-        else:
-            j = i
-            while j < n and text[j] not in ' \t\r\n()"':
-                j += 1
-            yield Sym(text[i:j])
-            i = j
+    """The core's tokenizer and string decoding (pcb-design-rules/pcb_rules.py, D13), so schgen reads a value as
+    every check does; quoted strings become Str, so they are written back quoted."""
+    for m in R.TOKEN.finditer(text):
+        tok = m.group(0)
+        yield tok if tok in "()" else (Str(R.unquote(tok)) if tok.startswith('"') else Sym(tok))
 
 
 def _atom(value):

@@ -29,15 +29,7 @@ import sys
 import boardgeo as G
 from shapely.strtree import STRtree
 
-GROUND = re.compile(r"^(GND|AGND|DGND|PGND|GNDA|GNDD|GNDPWR|VSS|GND_\w+|\w+_GND|EARTH|0V)$", re.I)
-
-
-def base(net):
-    return net.rsplit("/", 1)[-1]
-
-
-def is_ground(net):
-    return bool(GROUND.match(base(net)))
+from nets import base, is_ground  # noqa: E402,F401  the one ground list (pcb-design-rules/nets.py, D13)
 
 
 # ------------------------------------------------------------------------------------------------- nets

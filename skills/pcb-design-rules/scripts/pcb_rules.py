@@ -136,12 +136,47 @@ def combined_rules(fabs, layers):
 
 
 # ----------------------------------------------------------------------------------------------- s-expr
-_TOK = re.compile(r'\(|\)|"(?:[^"\\]|\\.)*"|[^\s()"]+')
+# The one KiCad S-expression reader of the kit (D13). Scripts that edit a file's text in place tokenize with TOKEN
+# and decode strings with unquote, so every script reads the same value from the same text.
+TOKEN = re.compile(r'\(|\)|"(?:[^"\\]|\\.)*"|[^\s()"]+')
+_ESC = {"n": "\n", "t": "\t", "r": "\r"}
+_TOK = TOKEN
+
+
+def unquote(token):
+    """A token's value: a quoted string without its quotes and with KiCad's escapes decoded (\\" \\\\ \\n \\t
+    \\r); any other token as it is."""
+    if not token.startswith('"'):
+        return token
+    body = token[1:-1]
+    if "\\" not in body:
+        return body
+    out, i = [], 0
+    while i < len(body):
+        c = body[i]
+        if c == "\\" and i + 1 < len(body):
+            out.append(_ESC.get(body[i + 1], body[i + 1]))
+            i += 2
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out)
+
+
+def quote(value):
+    """A string as KiCad writes it: quoted, with \\ " and newlines escaped. The inverse of unquote."""
+    return '"' + str(value).replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n") + '"'
+
+
+def net_name(raw):
+    """A net's name as the kit uses it: KiCad writes a / inside a label's own name as {slash}, which is decoded, so
+    every check names a net the same way (pcb_rules, copper, boardgeo, design-review, reference-block)."""
+    return (raw or "").replace("{slash}", "/")
 
 
 def parse_sexpr(text):
     stack, cur = [], []
-    for m in _TOK.finditer(text):
+    for m in TOKEN.finditer(text):
         t = m.group(0)
         if t == "(":
             stack.append(cur)
@@ -149,11 +184,28 @@ def parse_sexpr(text):
         elif t == ")":
             done, cur = cur, stack.pop()
             cur.append(done)
-        elif t[0] == '"':
-            cur.append(t[1:-1].replace('\\"', '"'))
         else:
-            cur.append(t)
+            cur.append(unquote(t))
     return cur[0]
+
+
+def sheet_files(root_sch):
+    """The design's schematic files, root first, found by following its sheets. Not every .kicad_sch in the folder:
+    a stray copy or a vendor's schematic is not part of the design. A file used by several sheets is listed once;
+    a missing one is left out (KiCad's ERC reports it)."""
+    out, todo = [], [os.path.abspath(root_sch)]
+    while todo:
+        path = todo.pop(0)
+        if path in out or not os.path.exists(path):
+            continue
+        out.append(path)
+        with open(path, encoding="utf-8") as f:
+            root = parse_sexpr(f.read())
+        for sh in children(root, "sheet"):
+            for p in children(sh, "property"):
+                if len(p) > 2 and p[1] in ("Sheetfile", "Sheet file"):
+                    todo.append(os.path.normpath(os.path.join(os.path.dirname(path), p[2])))
+    return out
 
 
 def child(node, key):
@@ -354,7 +406,7 @@ class Board:
 
     def _net(self, node):
         n = child(node, "net")                # KiCad 10: (net "name") on every item
-        return n[1].replace("{slash}", "/") if n and len(n) > 1 else ""
+        return net_name(n[1]) if n and len(n) > 1 else ""
 
     def _span(self, ends):
         idx = [self.copper_layers.index(l) for l in ends if l in self.copper_layers]

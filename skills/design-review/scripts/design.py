@@ -11,7 +11,6 @@ Net voltages come from the net's name (+3V3, 5V, 12V_IN, VBUS), from a `_<V>V` n
 caller's overrides; ground nets are 0 V.
 """
 
-import glob
 import math
 import os
 import re
@@ -123,10 +122,10 @@ class Design:
 
 # ------------------------------------------------------------------------------------------------ board
 def _schematic_symbols(sch_root):
-    """{ref: dict(pins={num: (name, type)}, fields, dnp)} from the symbols embedded in every sheet of the project."""
-    folder = os.path.dirname(os.path.abspath(sch_root))
+    """{ref: dict(pins={num: (name, type)}, fields, dnp)} from the symbols embedded in the design's sheets: those the
+    root schematic reaches (pcb_rules.sheet_files), not every .kicad_sch in the folder."""
     libs, out = {}, {}
-    for path in sorted(glob.glob(os.path.join(folder, "**", "*.kicad_sch"), recursive=True)):
+    for path in R.sheet_files(sch_root):
         with open(path, encoding="utf-8") as f:
             root = R.parse_sexpr(f.read())
         ls = R.child(root, "lib_symbols")
@@ -199,7 +198,7 @@ def from_board(board_path, schematic=None, pro=None):
                 name = name or sym["pins"][num][0]
                 ptype = ptype or sym["pins"][num][1]
             ptype = ptype.split("+")[0]                      # "passive+no_connect" -> passive
-            d.add_pin(ref, num, str(net[1]) if net and len(net) > 1 else "", name, ptype,
+            d.add_pin(ref, num, R.net_name(str(net[1])) if net and len(net) > 1 else "", name, ptype,
                       fx + dx * c + dy * s, fy - dx * s + dy * c)
     if pro and os.path.exists(pro):
         sys.path.insert(0, os.path.join(HERE, "..", "..", "pcb-design-rules", "scripts"))

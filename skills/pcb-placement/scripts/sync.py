@@ -39,7 +39,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import pcb_rules as R  # noqa: E402
 
 NS = uuid.UUID("6f1c2f9e-3b0e-4c55-9a51-2a7c6c1d0b10")
-_TOK = re.compile(r'"(?:[^"\\]|\\.)*"|[()]|[^\s()"]+')
+_TOK = R.TOKEN       # the core's tokenizer (D13)
 KEEP_PROPS = ("Reference", "Value", "Footprint")
 PARK_GAP = 1.0
 ATTR_ORDER = ("smd", "through_hole", "board_only", "exclude_from_pos_files", "exclude_from_bom",
@@ -104,12 +104,7 @@ def dump(node, depth=1):
     return "(" + " ".join(lead) + body + "\n" + "\t" * depth + ")"
 
 
-def q(s):
-    return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
-
-
-def uq(t):
-    return t[1:-1].replace('\\"', '"').replace("\\\\", "\\") if t.startswith('"') else t
+q, uq = R.quote, R.unquote               # the core's string coding (D13)
 
 
 def child(node, key):
