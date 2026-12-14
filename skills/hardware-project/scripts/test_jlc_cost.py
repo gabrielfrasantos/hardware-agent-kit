@@ -140,6 +140,14 @@ class Cost(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(jlc_cost.main([bom, "--smt-joints", "10"], find=find), 1)
 
+    def test_part_found_without_price_fails(self):
+        d = tempfile.mkdtemp()
+        bom = write(d, "bom.csv", "lcsc,qty\nC1,1\n")
+        free = dict(ITEMS["C1"], componentPrices=[])
+        with contextlib.redirect_stdout(io.StringIO()) as s:
+            self.assertEqual(jlc_cost.main([bom, "--smt-joints", "10"], find=lambda code: free), 1)
+        self.assertIn("no price", s.getvalue())
+
 
 class Passives(unittest.TestCase):
     def test_uniroyal_codes(self):

@@ -140,7 +140,8 @@ def order_cost(lines, boards, smt_joints, manual_joints, fees, sides=1, preferre
         "manual": (manual_total * tier(fees["manual_joint"], manual_total) + fees["hand_soldering_labor"])
         if manual_total else 0.0,
         "hand_parts": sum(line["cost"] for line in hand_lines),
-        "missing": [line["lcsc"] for line in list(lines) + list(hand_lines) if line["kind"] == "missing"],
+        "missing": [line["lcsc"] for line in list(lines) + list(hand_lines)
+                    if line["kind"] == "missing" or line["unit_price"] is None],   # found with no price: not free
     }
     cost["assembled"] = sum(cost[k] for k in ("parts", "setup", "stencil", "loading", "smt", "manual"))
     cost["total"] = cost["assembled"] + cost["hand_parts"]
@@ -219,7 +220,7 @@ def main(argv=None, find=jlc_stock.lookup):
             print(f"  {x['lcsc']:>10} {x['mpn'][:28]:28} fee {x['fee']:5.2f} + parts {x['parts']:7.2f} = {x['total']:7.2f}")
     missing = sorted({m for c, _ in orders for m in c["missing"]})
     if missing:
-        print("not found at JLCPCB (priced at 0):", ", ".join(missing))
+        print("not found at JLCPCB, or found with no price (priced at 0, total too low):", ", ".join(missing))
     print("Not included: bare PCBs, shipping, taxes. Rules of thumb: see the profile's notes.")
     if a.json:
         with open(a.json, "w", encoding="utf-8") as f:
