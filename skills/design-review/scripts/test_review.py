@@ -214,6 +214,26 @@ class Review(unittest.TestCase):
         self.assertEqual(checks["placement"]["status"], "completed")
         self.assertNotIn("library", json.load(open(os.path.join(out, "findings.json")))["steps"])
 
+    def test_cost_drivers(self):
+        small_via = '\t(via\n\t\t(at 50 50)\n\t\t(size 0.3)\n\t\t(drill 0.15)\n\t\t(layers "F.Cu" "B.Cu")\n\t\t(net "GND")\n\t)\n'
+        path = board(CLEAN + [small_via])
+        skip = "schematic,erc,library,rules,netclasses,placement,blocks,stock"
+        out = tempfile.mkdtemp()
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(review.main([path, "--out", out, "--skip", skip, "--require", "cost"]), 0)
+        data = json.load(open(os.path.join(out, "findings.json")))
+        by = {x["check"]: x for x in data["findings"] if x["area"] == "cost"}
+        self.assertEqual(by["via_surcharge"]["severity"], "MINOR")
+        self.assertIn("cost not a defect", by["via_surcharge"]["message"])
+        self.assertEqual(by["layers"]["severity"], "NOTE")
+        self.assertTrue(os.path.exists(os.path.join(out, "cost.json")))
+        with contextlib.redirect_stdout(io.StringIO()):
+            review.main([path, "--out", out, "--skip", skip, "--fab", "seeed"])
+        data = json.load(open(os.path.join(out, "findings.json")))
+        self.assertEqual(data["checks"]["cost"]["status"], "skipped")
+        self.assertFalse(os.path.exists(os.path.join(out, "cost.json")))   # the last run's report is gone
+
+
     def _failing_erc(self, out, *extra):
         """Review a board with a schematic next to it, ERC only, with a kicad-cli that always fails."""
         path = board(CLEAN)

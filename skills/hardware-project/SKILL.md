@@ -95,6 +95,7 @@ Write the board-specific part of the rubric in the design guide: its risks, oper
 | `export_bom.py` | `bom/bom.csv` (stock check), `bom/bom_jlc.csv` (JLC assembly), grouped by LCSC number, DNP left out; fitted parts with no LCSC number are left out and listed by reference | kicad-cli |
 | `jlc_stock.py bom/bom.csv --boards 5` | stock, Basic/Extended, price per line; fails on short stock, an MPN that doesn't match the LCSC number, a footprint that doesn't fit JLCPCB's package for the part (chip size, family, pin count; the D19 check), or a BOM `lifecycle` of NRND/EOL/obsolete/LTB. Checks the stock of `alt_lcsc` second sources and lists extended parts with none. JLCPCB's endpoint has no lifecycle field: record it in the BOM from the manufacturer or distributor | network |
 | `jlc_cost.py bom/bom.csv --board B.kicad_pcb --boards 3,5 [--hand bom_hand.csv]` | cost of an assembled order at JLCPCB per board count: parts at their price tier, setup, stencil, loading fees, SMT and manual joints (one per pin), hand-soldered parts; then the part types that pay the loading fee, most expensive first. Fees from `profiles/jlcpcb_pcba.json` (JLCPCB's fee table, dated); its notes list the rules of thumb: preferred parts fee-free, one fee per part type, attrition. Bare PCBs and shipping not included | network |
+| `pcb_cost.py B.kicad_pcb [--json out.json] [--strict]` | the board features that take the bare-PCB order out of JLCPCB's cheapest standard options: vias below the no-surcharge sizes, holes below 0.15 mm, blind/buried/micro vias, heavy copper (surcharges); via-in-pad below 6 layers, castellated holes (order options); layer count, outline size, finish (info). Each with the capability page's words and a fix, from `profiles/jlcpcb_pcb.json`. Names the drivers, not the prices: JLCPCB publishes no price table. `--strict` exits 1 on a surcharge or option | – |
 | `passive_catalog.py wanted.csv [--out bom/passives.json] [--check]` | each wanted passive resolved to a JLCPCB part by exact MPN: basic first, then preferred, then the most stock. A resistor row may give a value and 0402 / 0603 instead of an MPN: the MPN is built in UNI-ROYAL's 1 % code, JLCPCB's basic series | network |
 | `fetch_datasheet.py <LCSC…>` or `--bom` | datasheets into `datasheets/` (gitignored) | network |
 | `export_jlcpcb.py [--stock-check]` | `manufacturing/<board>/`: Gerber zip, JLC BOM and CPL; exits 1 when `assembly.py` finds an error | kicad-cli |
@@ -105,6 +106,22 @@ Write the board-specific part of the rubric in the design guide: its risks, oper
 
 These scripts replace per-repo copies. They find the repo root and the board through `project.py`, so they run from `.claude/skills/` unchanged. A board repo with its own copies deletes them and calls these.
 
+### 5.1 Cost against quality
+
+Cost first: start at the cheapest build and add cost only for a requirement that needs it. Record each cost choice that changes quality as a decision (`docs/decisions.md`) with its requirement.
+
+| Lever | Saves | Costs in quality | Keep the costly option when |
+|---|---|---|---|
+| 2 copper layers, not 4 | the layer-count price on the quote | No continuous ground plane. TI states a 2-layer board gets 95 % of a 4-layer board's EMI effectiveness only if you route ground under power, grid ground, run each return under its signal and put a solid ground under the MCU [SZZA009 §2.1.2, §2.2.3]. Scope: TI's microcontroller boards, 1999 | the interface needs controlled impedance (JLCPCB offers it from 4 layers [JLC-CAP]); a layout skill's rule asks for a plane (`high-speed-digital-layout`, `interface-layout`, `power-pcb-layout`); radiated emissions are a requirement and the board will not be scanned before release |
+| On 4 layers, drop the 1000 pF filter capacitor | one part type and its joints | None if the emissions test passes. TI: it "may not be needed on four-layer boards", but draw it and delete it only after screen-room testing [SZZA009 §2.2.4] | until the emissions test: keep the footprint, fit it DNP after a pass |
+| Vias 0.30/0.60 mm, not smaller | the via surcharge (`pcb_cost.py`) | Fewer vias fit, so the ground grid of a 2-layer board gets coarser; TI asks for "as many through holes as can physically fit" [SZZA009 §2.2.3] | a fine-pitch part cannot escape at 0.30/0.60 |
+| No via-in-pad below 6 layers | the filled-and-capped process (`pcb_cost.py`) | A neck between pad and via adds inductance and thermal resistance (rule of thumb) | the part's datasheet puts vias in its exposed pad for heat or ground |
+| Basic or preferred part, not extended | the loading fee per part type (`jlc_cost.py` levers) | The cheap part can have another dielectric, tolerance, voltage or ESR. A class-II MLCC loses capacitance under DC bias (`power-circuit-design` §3, §9); a ferrite bead loses impedance (`mcu-circuit-design` §2) | the circuit depends on the parameter that differs: check it in both datasheets, not the value alone |
+| Hand-soldered through-hole parts | the manual-joint fee | Joint quality depends on who solders (rule of thumb) | volume above a few boards |
+| Panel of small boards | unit price [JLC-CAP] | Depaneling stress near the edge (rule of thumb): keep parts and copper off V-cut edges (`pcb-design-rules` edge clearance) | – |
+
+Noise is set mostly by layout, not by money: return paths, loop areas and placement cost nothing [SZZA009 §4]. Spend on layers only when the layout rules cannot be met on fewer.
+
 ## 6. Checklist
 
 - [ ] Kit synced; repo scaffolded; KiCad project created; `.claude/`, `.github/agents/`, `AGENTS.md`, `CLAUDE.md` and `.hardware-agent-kit.json` committed.
@@ -114,6 +131,7 @@ These scripts replace per-repo copies. They find the repo root and the board thr
   - `export_bom.py`;
   - `jlc_stock.py` green for the build quantity (packages, lifecycle, alternates);
   - `jlc_cost.py` for the build quantity; for each fee-paying part type, a basic or preferred equivalent or hand soldering weighed;
+  - `pcb_cost.py`: each surcharge or order option removed, or kept with a reason (§5.1);
   - `place.py gate` assembly checks clean;
   - `export_jlcpcb.py`;
   - rotations checked in the fab's viewer;
@@ -123,5 +141,7 @@ These scripts replace per-repo copies. They find the repo root and the board thr
 ## 7. References
 
 - Project pattern: plan, decisions, requirements traced to firmware, reviewer agents, export scripts. Source: three real board repos (a power supply, a three-phase motor driver, a robot controller).
-- The kit's `docs/design.md` D12, D27.
+- The kit's `docs/design.md` D12, D27, D47.
+- [SZZA009] Texas Instruments, *PCB Design Guidelines for Reduced EMI*, SZZA009, November 1999: §2.1.2 Two-Layer vs Four-Layer Boards, §2.2.3 Gridding to Create Planes, §2.2.4 Bypassing and Ferrite Beads, §4 Summary. https://www.ti.com/lit/an/szza009/szza009.pdf
+- [JLC-CAP] JLCPCB, Rigid PCB Capabilities and its FAQ, https://jlcpcb.com/capabilities/pcb-capabilities (fetched 2026-12-14; quoted in `profiles/jlcpcb_pcb.json`).
 - Not run in this skill's build environment (no KiCad 10, no network): the kicad-cli exports, the JLC stock lookup and the datasheet fetch. Their logic is unchanged from the board repos where they ran.

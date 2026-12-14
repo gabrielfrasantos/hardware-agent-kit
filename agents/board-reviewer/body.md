@@ -51,6 +51,7 @@ AGENTS.md is the rule set; *Exceptions* overrides a shared rule.
    (`power-pcb-layout`, `rf-layout`, `high-speed-digital-layout`, `interface-layout`, `pcb-placement` §4.1).
 9. Manufacturability: the board rules against the fab's current capability page (give its date);
    the fab and assembly export when present: layers, drill, BOM, CPL, rotations.
+   Cost: each `cost` finding removed or justified by a requirement or decision (`hardware-project` §5.1).
 10. Availability: stock, Basic or Extended, lifecycle and alternates for each BOM line.
 
 ## Rules
