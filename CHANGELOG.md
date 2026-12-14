@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.5.0](https://github.com/gabrielfrasantos/hardware-agent-kit/compare/v0.4.0...v0.5.0) (2026-12-14)
+
+
+### Features
+
+* **hardware-project:** name bare-PCB cost drivers and weigh cost against quality ([#55](https://github.com/gabrielfrasantos/hardware-agent-kit/issues/55)) ([ae85e9a](https://github.com/gabrielfrasantos/hardware-agent-kit/commit/ae85e9a0b43baf463037d7c22c1f58e5635c9cb6))
+
+
+### Bug Fixes
+
+* board holes and cut-outs, stale zone fills, silenced ERC ([#59](https://github.com/gabrielfrasantos/hardware-agent-kit/issues/59)) ([0f2cb7e](https://github.com/gabrielfrasantos/hardware-agent-kit/commit/0f2cb7e1cf9edf621f468749900c807ca369215b))
+* never report a pass when an export, a check or a price did not happen ([#57](https://github.com/gabrielfrasantos/hardware-agent-kit/issues/57)) ([2554406](https://github.com/gabrielfrasantos/hardware-agent-kit/commit/2554406d1ac5b8682c893e94be54e1b20cd715ca))
+* pinned tools, checked downloads, ngspice failures, dated data ([#61](https://github.com/gabrielfrasantos/hardware-agent-kit/issues/61)) ([f8bdacd](https://github.com/gabrielfrasantos/hardware-agent-kit/commit/f8bdacdbfb8fafd5f46a0d9848433351d2de880c))
+
 ## [0.4.0](https://github.com/gabrielfrasantos/hardware-agent-kit/compare/v0.3.0...v0.4.0) (2026-12-13)
 
 
