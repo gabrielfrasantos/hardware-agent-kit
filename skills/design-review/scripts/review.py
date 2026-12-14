@@ -19,6 +19,8 @@ add a NOTE with the reason. Zero findings from a step that did not complete is n
   netclasses  net classes against current and voltage (pcb-copper/netclasses.py check)
   placement   validity, ratsnest and assembly (pcb-placement/place.py gate, dfa.py)
   blocks      copied vendor blocks still where the vendor has them (reference-block/refblock.py check)
+  cost        bare-PCB cost drivers at JLCPCB: surcharges and order options as MINOR, layer count and outline as
+              NOTE (hardware-project/pcb_cost.py; skipped when --fab names another fab)
   stock       stock, packages, lifecycle (hardware-project/jlc_stock.py; network; only with --bom)
 
 Writes DIR/findings.json (every finding: id, severity, area, check, anchor, message, rule, tool; "checks": each
@@ -50,11 +52,11 @@ import checks as C  # noqa: E402
 import design as D  # noqa: E402
 
 SEVERITY = ["BLOCKER", "MAJOR", "MINOR", "NOTE"]
-STEPS = ["schematic", "erc", "library", "rules", "netclasses", "placement", "blocks", "stock"]
+STEPS = ["schematic", "erc", "library", "rules", "netclasses", "placement", "blocks", "cost", "stock"]
 STATUS = ["completed", "partial", "failed", "missing_inputs", "skipped"]
 # Reports the steps write into the output folder: removed at the start of each run's hand-over, so none is stale.
 ARTIFACTS = ["netlist.net", "erc.json", "library.json", "rules.json", "netclasses.json", "placement.json",
-             "assembly.json", "stock.json"]
+             "assembly.json", "cost.json", "stock.json"]
 SAFETY = {"shorts", "clearance_violations", "below_fab_minimum"}
 HOUSE_STYLE = {"any_angle_segments", "right_angle_corners", "track_junctions", "jogs", "diagonal_length_pct",
                "long_diagonals", "short_segment_pct", "segments_per_connection_p90", "detour_p90"}
@@ -297,6 +299,24 @@ def step_blocks(board, pattern, root):
     return found
 
 
+def step_cost(board, fab, out):
+    """Cost, not defects: a surcharge or an order option is MINOR (remove it, or keep it with a reason,
+    hardware-project §5.1); the layer count and outline are NOTEs."""
+    if not board:
+        raise NotRun("missing_inputs", "no board")
+    if fab and "jlcpcb" not in fab.split(","):
+        raise NotRun("skipped", f"pcb_cost.py knows JLCPCB only (--fab {fab})")
+    path = os.path.join(out, "cost.json")
+    code, text = run([script("hardware-project", "pcb_cost.py"), board, "--json", path])
+    if not os.path.exists(path):
+        raise NotRun("failed", _tail(text, "pcb_cost.py wrote no report"))
+    with open(path) as f:
+        data = json.load(f)
+    return [finding("NOTE" if d["class"] == "info" else "MINOR", "cost", d["driver"], "",
+                    d["detail"] + ("" if d["class"] == "info" else f" ({d['class']}, cost not a defect). Fix: {d['fix']}"),
+                    "hardware-project §5.1", "pcb_cost.py") for d in data["drivers"]]
+
+
 def step_stock(bom, out):
     if not bom:
         raise NotRun("skipped", "not requested (no --bom)")
@@ -433,6 +453,7 @@ def _review(a, name, root, out, work, pro, board, sch, cli, skip, require):
             ("netclasses", lambda: step_netclasses(board, work)),
             ("placement", lambda: step_placement(board, a.assembly, work)),
             ("blocks", lambda: step_blocks(board, a.blocks, root)),
+            ("cost", lambda: step_cost(board, a.fab, work)),
             ("stock", lambda: step_stock(a.bom, work))]
     for step, fn in plan:
         if step in skip:

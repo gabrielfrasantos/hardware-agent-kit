@@ -58,6 +58,7 @@ python3 scripts/review.py <project dir | .kicad_pro> --voltage VBAT=12.6 --volta
 | netclasses | `pcb-copper/netclasses.py check` | board |
 | placement | `pcb-placement/place.py gate` and `dfa.py`: validity, assembly spacing, edge keep-outs, fiducials, orientation | board |
 | blocks | `reference-block/refblock.py check` for every `*.block.json` | board, blocks |
+| cost | `hardware-project/pcb_cost.py`: bare-PCB surcharges and order options at JLCPCB; layer count and outline | board; skipped when `--fab` names another fab |
 | stock | `hardware-project/jlc_stock.py` | `--bom`, network |
 
 `findings.json` records the sha256 of each KiCad input (`input_sha256`). The reviewer compares them to the files it sees: a different hash means a stale package.
@@ -67,7 +68,7 @@ Each step ends with a status in `findings.json` (`checks`) and at the top of `re
 - `partial`: DRC without `kicad-cli`, or assembly, could not run;
 - `failed`: the tool broke, e.g. `kicad-cli` exited non-zero;
 - `missing_inputs`: no schematic, no board, no `.kicad_pro`;
-- `skipped`: `--skip`, or stock without `--bom`.
+- `skipped`: `--skip`, stock without `--bom`, or cost with a `--fab` other than JLCPCB.
 
 Only completed steps are listed as run. Every run works in an empty folder, then replaces the last run's reports.
 So an old clean `erc.json` can't stand in for an ERC that failed.
@@ -77,7 +78,8 @@ Severity in the findings:
   Also a part with pads outside the board outline: its copper and holes still go into the Gerbers and the drill file.
 - MAJOR: other hard gates.
 - MINOR: house-style geometry (`pcb-design-rules` §2.3), the teardrop gates (yield, not a fab requirement) and soft gates.
-- NOTE: mixed part orientation (deliberate rotations are common), and a step that couldn't run, with the reason.
+  Also each bare-PCB surcharge or order option: cost, not a defect. Remove it, or keep it with a decision (`hardware-project` §5.1).
+- NOTE: mixed part orientation (deliberate rotations are common), the layer count and outline size (cost), and a step that couldn't run, with the reason.
 
 Courtyard overlaps shallower than 0.01 mm aren't counted, as KiCad's DRC doesn't count them.
 Calibrated on the first real board review (issue #21).
