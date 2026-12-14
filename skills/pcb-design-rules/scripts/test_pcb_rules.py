@@ -182,5 +182,27 @@ class Rules(unittest.TestCase):
                                                                    ["jlcpcb"], 2, []))
 
 
+class CheckWithoutKicad(unittest.TestCase):
+    """--no-drc with no fab known must still check clearance, against the strictest profile."""
+    def test_clearance_runs_without_a_fab(self):
+        import json
+        import subprocess
+        import tempfile
+        d = tempfile.mkdtemp()
+        board = os.path.join(d, "b.kicad_pcb")
+        gap = 0.05                                               # below every profile's clearance minimum
+        with open(board, "w") as f:
+            f.write('(kicad_pcb (version 20260206) (layers (0 "F.Cu" signal) (2 "B.Cu" signal))\n'
+                    '(segment (start 0 0) (end 10 0) (width 0.2) (layer "F.Cu") (net "A"))\n'
+                    f'(segment (start 0 {0.2 + gap}) (end 10 {0.2 + gap}) (width 0.2) (layer "F.Cu") (net "B")))\n')
+        out = os.path.join(d, "r.json")
+        subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "pcb_rules.py"),
+                        "check", board, "--no-drc", "--allow-unrouted", "--json", out], capture_output=True, text=True)
+        data = json.load(open(out))
+        self.assertEqual(data["metrics"]["clearance_violations"], 1)
+        self.assertTrue(any("clearance_violations" in f for f in data["failures"]), data["failures"])
+        self.assertTrue(any("no fab known" in w for w in data["warnings"]), data["warnings"])
+
+
 if __name__ == "__main__":
     unittest.main()

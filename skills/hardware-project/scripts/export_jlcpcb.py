@@ -186,7 +186,9 @@ def run_export_bom(sch: Path, work: Path, cli: str = "kicad-cli") -> bool:
 # Fabrication: gerbers + drill + zip
 # ---------------------------------------------------------------------------
 
-def export_gerbers(cli: str) -> None:
+def export_gerbers(cli: str) -> list[str]:
+    """Plot the Gerbers and the drill files. Return the problems: a failed step, or no copper layer or no drill
+    file in the output. A zip is never built from a partial plot."""
     GERBER_DIR.mkdir(parents=True, exist_ok=True)
 
     # Wipe every stale plot output so a previous run's layers can't linger
@@ -202,7 +204,7 @@ def export_gerbers(cli: str) -> None:
     # Protel filename extensions (.GTL/.GBL/...), the kicad-cli default, are
     # what JLCPCB's parser recognises most reliably. --subtract-soldermask
     # keeps silkscreen off exposed pads.
-    run(cli, ["pcb", "export", "gerbers",
+    gerbers_ok = run(cli, ["pcb", "export", "gerbers",
               "-o", str(GERBER_DIR) + os.sep,
               "--layers", ",".join(gerber_layers),
               "--subtract-soldermask",
@@ -210,7 +212,7 @@ def export_gerbers(cli: str) -> None:
               str(PCB_FILE)],
         "Gerbers (layer by layer)")
 
-    run(cli, ["pcb", "export", "drill",
+    drill_ok = run(cli, ["pcb", "export", "drill",
               "-o", str(GERBER_DIR) + os.sep,
               "--format", "excellon",
               "--drill-origin", "plot",
@@ -218,6 +220,13 @@ def export_gerbers(cli: str) -> None:
               "--generate-map", "--map-format", "gerberx2",
               str(PCB_FILE)],
         "Drill files (Excellon, PTH/NPTH separate)")
+    problems = [] if gerbers_ok else ["Gerber export failed"]
+    problems += [] if drill_ok else ["drill export failed"]
+    if gerbers_ok and not any(GERBER_DIR.glob("*.g[tb]l")) and not any(GERBER_DIR.glob("*Cu*")):
+        problems.append("no copper Gerber in the output")
+    if drill_ok and not any(GERBER_DIR.glob("*.drl")):
+        problems.append("no drill file in the output")
+    return problems
 
 
 def zip_gerbers() -> Path:
@@ -373,7 +382,11 @@ def main() -> None:
     print(f"project   : {PCB_FILE.parent}")
     print(f"output    : {OUT_DIR}")
 
-    export_gerbers(cli)
+    fab_problems = export_gerbers(cli)
+    if fab_problems:
+        for old in OUT_DIR.glob(f"{PROJECT_NAME}-gerbers-*.zip"):    # never leave the last run's zip to upload
+            old.unlink()
+        sys.exit("  Fabrication : NOT ready, no zip built, do not upload:\n    " + "\n    ".join(fab_problems))
     zip_path = zip_gerbers()
 
     problems: list[str] = []

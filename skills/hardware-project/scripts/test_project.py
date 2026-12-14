@@ -196,6 +196,23 @@ class Stock(unittest.TestCase):
         self.assertEqual(report[0]["alternates"], {"C3": 900, "C404": None})
         self.assertFalse(any("no alternate" in n for n in notes))
 
+    def test_mpn_must_match_the_whole_part_number(self):
+        m = jlc_stock.mpn_matches
+        self.assertTrue(m("TPS54302DDCR", "tps54302-ddcr"))                # case and punctuation
+        self.assertTrue(m("TPS54302DDC", "TPS54302DDCR"))                   # reel suffix
+        self.assertFalse(m("STM32F103C8T6", "STM32F103RBT6"))              # same family, other part
+        self.assertFalse(m("RC0603FR-0710KL", "RC0603FR-07100KL"))         # 10 k vs 100 k
+        self.assertFalse(m("STM32", "STM32F103C8T6"))                      # a family is not a part
+        wrong = dict(lcsc="C2", mpn="TPS54302DDCT", qty="100", footprint="SOT-23-6")
+        status = self.check(wrong)[0][0]["status"]
+        self.assertIn("MPN MISMATCH", status)
+        self.assertIn("LOW STOCK", status)                                  # both reported, not one hiding the other
+
+    def test_part_without_a_price_is_flagged(self):
+        parts = dict(self.PARTS, C9=dict(self.PARTS["C1"], componentCode="C9", componentPrices=[]))
+        report, problems, _ = jlc_stock.check_rows([dict(lcsc="C9", mpn="CL10B104KB8NNNC", qty="1")], find=parts.get)
+        self.assertEqual(problems, 1)
+        self.assertIn("NO PRICE", report[0]["status"])
 
 class Scaffold(unittest.TestCase):
     def test_new_repo(self):
@@ -386,6 +403,41 @@ class Assembly(unittest.TestCase):
         finally:
             E.STAGE_DIR, E.PCB_FILE = saved
             E.FAILED.clear()
+
+
+@unittest.skipIf(os.name == "nt", "fake kicad-cli is a script with a shebang")
+class FabExport(unittest.TestCase):
+    """A failed or empty Gerber/drill plot must never become a zip to upload."""
+    BODY = ("import os\nkind = argv[2]\n"
+            "if kind == 'gerbers' and {g}: open(os.path.join(out, 'b-F_Cu.gtl'), 'w').write('G04*')\n"
+            "if kind == 'drill' and {d}: open(os.path.join(out, 'b-PTH.drl'), 'w').write('M48')\n"
+            "sys.exit(3 if kind == '{fail}' else 0)\n")
+
+    def plot(self, g=True, d=True, fail=""):
+        import export_jlcpcb as E
+        td = pathlib.Path(tempfile.mkdtemp())
+        pcb = td / "b.kicad_pcb"
+        pcb.write_text(PCB)
+        saved = E.GERBER_DIR, E.PCB_FILE
+        E.GERBER_DIR, E.PCB_FILE = td / "gerbers", pcb
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                return E.export_gerbers(fake_cli(td, self.BODY.format(g=g, d=d, fail=fail)))
+        finally:
+            E.GERBER_DIR, E.PCB_FILE = saved
+
+    def test_complete_plot_has_no_problem(self):
+        self.assertEqual(self.plot(), [])
+
+    def test_failed_or_empty_steps_are_problems(self):
+        self.assertEqual(self.plot(fail="drill"), ["drill export failed"])
+        self.assertEqual(self.plot(fail="gerbers"), ["Gerber export failed"])
+        self.assertEqual(self.plot(d=False), ["no drill file in the output"])          # exit 0, no file
+        self.assertEqual(self.plot(g=False), ["no copper Gerber in the output"])
+
+    def test_main_builds_no_zip_after_a_problem(self):
+        src = (HERE / "export_jlcpcb.py").read_text()
+        self.assertLess(src.index("if fab_problems:"), src.index("zip_path = zip_gerbers()"))
 
 
 PCB = """(kicad_pcb

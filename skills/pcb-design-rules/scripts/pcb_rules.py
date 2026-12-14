@@ -1156,14 +1156,21 @@ def cmd_check(a):
         if errs:
             failures.append(f"DRC: {errs} error(s)")
     else:
-        limit = fab_min["clearance"] if fab_min else 0.0
-        sh, gp = copper_check(b, limit if fab_min else 0.0)
-        metrics.update(shorts=len(sh), clearance_violations=len(gp) if fab_min else None, below_fab_minimum=None, dangling=None)
+        # No fab known: check against the strictest minimum of every profile, never skip the clearance check.
+        gap_fabs = fabs or list_profiles()
+        gap_min = fab_min or combined_rules(gap_fabs, len(b.copper_layers))[0]
+        limit = gap_min["clearance"]
+        sh, gp = copper_check(b, limit)
+        metrics.update(shorts=len(sh), clearance_violations=len(gp), below_fab_minimum=None, dangling=None)
+        if not fabs:
+            warnings.append(f"no fab known (no --fab, none recorded by apply): clearance checked against the "
+                            f"strictest profile minimum, {limit:g} mm ({'+'.join(gap_fabs)})")
         lines += ["## Shorts and clearance (geometry only, no KiCad)", "",
                   "Tracks, arcs, vias and pads of different nets on a shared copper layer: touching = short; gap below "
-                  + (f"the {'+'.join(fabs)} minimum {limit:g} mm = violation." if fab_min else "nothing checked (no fab known: pass `--fab`).")
+                  + f"the {'+'.join(gap_fabs)} minimum {limit:g} mm = violation"
+                  + ("." if fabs else " (no fab known: the strictest of all profiles; pass `--fab`).")
                   + " Zones, net-class clearances and custom-shaped pads need KiCad DRC.", "",
-                  f"- shorts: **{len(sh)}**", f"- gaps below the fab minimum: **{len(gp) if fab_min else 'n/a'}**", ""]
+                  f"- shorts: **{len(sh)}**", f"- gaps below the fab minimum: **{len(gp)}**", ""]
         for key, title, vs in (("shorts", "Shorts", sh), ("clearance_violations", "Gaps", gp)):
             if vs:
                 examples[key] = [f"{v['a']} / {v['b']} on {v['layer']}: gap {v['gap']:g} mm near {v['near']}" for v in vs[:15]]

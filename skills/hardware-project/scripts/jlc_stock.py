@@ -63,6 +63,21 @@ def normalise(mpn):
     return "".join(ch for ch in mpn.upper() if ch.isalnum())
 
 
+# A packaging or reel suffix (TR, R, T, PBF, ...) may follow the orderable MPN: at most this many characters.
+PACKAGING_SUFFIX = 3
+
+
+def mpn_matches(bom_mpn, jlc_mpn):
+    """True when the two MPNs name the same part: equal after normalise(), or one is the other plus a packaging
+    suffix of at most PACKAGING_SUFFIX characters (rule of thumb). A shared family prefix is not a match:
+    STM32F103C8T6 vs STM32F103RBT6, RC0603FR-0710KL vs RC0603FR-07100KL."""
+    a, b = normalise(bom_mpn), normalise(jlc_mpn)
+    if not a or not b:
+        return False
+    short, long_ = sorted((a, b), key=len)
+    return long_.startswith(short) and len(long_) - len(short) <= PACKAGING_SUFFIX
+
+
 def _shape(text):
     """(chip size, family, pin count, body (a, b)) parsed from a package or footprint name; None where unknown."""
     t = text.split(":")[-1].upper().replace("_", " ")
@@ -132,10 +147,12 @@ def check_rows(rows, boards=5, attrition=0.1, find=lookup):
             price = prices[0].get("productPrice")
             found = item["componentModelEn"]
             package = item.get("componentSpecificationEn") or ""
-            if row.get("mpn") and normalise(row["mpn"])[:8] not in normalise(found):
+            if row.get("mpn") and not mpn_matches(row["mpn"], found):
                 flags.append(f"MPN MISMATCH ({found})")
-            elif stock < need:
+            if stock < need:
                 flags.append("LOW STOCK")
+            if price is None:
+                flags.append("NO PRICE")
         fp = row.get("footprint") or row.get("Footprint") or ""
         verdict, pnote = package_check(fp, package) if item else ("unverified", "")
         if verdict == "mismatch":
