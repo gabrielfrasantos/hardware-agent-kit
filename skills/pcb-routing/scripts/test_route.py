@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Self-test for route.py (no KiCad, no Java): DSN export and session import on a small board."""
+import io
 import json
 import os
 import sys
@@ -142,6 +143,67 @@ class Outline(unittest.TestCase):
         self.assertIn("30000 -20000", boundary)
         holes = [l for l in text.splitlines() if '(keepout "" (polygon' in l and "7000 -15000" in l]
         self.assertEqual(len(holes), 2, "the hole is kept out on F.Cu and B.Cu")
+
+
+class Fetch(unittest.TestCase):
+    """The jar must match the SHA-256 kept in route.py, downloaded or cached."""
+
+    def setUp(self):
+        import hashlib
+        from unittest import mock
+        self.cache = tempfile.mkdtemp()
+        self.good = b"jar bytes"
+        self.served = self.good
+        test = self
+
+        class Resp(io.BytesIO):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+        def urlopen(url, timeout=None):
+            test.urls.append(url)
+            return Resp(test.served)
+
+        self.urls = []
+        patches = [mock.patch.object(RT, "CACHE", self.cache),
+                   mock.patch.object(RT, "FREEROUTING_SHA256", {"9.9": hashlib.sha256(self.good).hexdigest()}),
+                   mock.patch.object(RT.urllib.request, "urlopen", urlopen)]
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_good_download_is_kept(self):
+        path = RT.fetch("9.9")
+        self.assertEqual(open(path, "rb").read(), self.good)
+        self.assertEqual(len(self.urls), 1)
+        self.assertFalse(any(u.endswith((".sha1", ".sha256")) for u in self.urls), "no hash from the server")
+
+    def test_changed_download_is_refused(self):
+        self.served = b"something else"
+        with self.assertRaises(SystemExit):
+            RT.fetch("9.9")
+        self.assertEqual(os.listdir(self.cache), [])
+
+    def test_replaced_cached_jar_is_downloaded_again(self):
+        with open(os.path.join(self.cache, "freerouting-9.9.jar"), "wb") as f:
+            f.write(b"tampered")
+        path = RT.fetch("9.9")
+        self.assertEqual(open(path, "rb").read(), self.good)
+        self.assertEqual(len(self.urls), 1)
+
+    def test_version_without_a_recorded_hash(self):
+        with self.assertRaises(SystemExit):
+            RT.fetch("1.0")
+        self.assertEqual(self.urls, [])
+
+
+
+class ShippedHash(unittest.TestCase):
+    def test_the_default_version_has_a_recorded_sha256(self):
+        self.assertRegex(RT.FREEROUTING_SHA256.get(RT.FREEROUTING_VERSION, ""), r"^[0-9a-f]{64}$")
 
 
 class Import(unittest.TestCase):

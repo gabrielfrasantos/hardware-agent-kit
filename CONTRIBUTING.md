@@ -44,7 +44,7 @@ nothing else outside their own folder (D13).
 ## Before you open a pull request
 
 ```bash
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt pytest ruff
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt -c constraints.txt pytest ruff
 .venv/bin/python -m pytest -q                       # every skill's self-tests; no KiCad needed
 .venv/bin/ruff check --select F skills evals examples scripts adapters
 python3 scripts/hardware_agent_kit.py build --check # dist/ is current

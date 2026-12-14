@@ -1,0 +1,20 @@
+# The exact versions CI tests with: pip install -r requirements.txt -c constraints.txt
+# requirements.txt keeps ranges for consumer repos. Bump: update the venv, run the tests, then pip freeze.
+contourpy==1.4.0
+cycler==0.12.1
+fonttools==4.69.1
+iniconfig==2.3.1
+kiwisolver==1.5.1
+matplotlib==3.11.2
+numpy==2.5.5
+packaging==26.4
+pillow==13.0.0
+pluggy==1.7.0
+Pygments==2.21.0
+pyparsing==3.3.3
+pytest==9.2.0
+python-dateutil==4.0.0
+ruff==0.17.7
+scipy==1.18.1
+shapely==2.2.0
+tzdata==2026.6

@@ -67,7 +67,7 @@ import spice                      # spice.run(name, netlist, vectors, "ac dec 50
 ```
 
 - `kicad_values.py`: values from every `*.kicad_sch` in a folder. One entry per instance reference. Reads 10k, 4k7, 2R2, 15m 1 %, 2.2u 50V (IEC 60062 RKM code: the letter is the decimal point). `get()` raises on a DNP part or a non-numeric value. `python3 kicad_values.py <folder> [REF…]` prints the table.
-- `spice.py`: `run()` writes the netlist and a `.control` block, runs `ngspice -b` in `work/<name>/` and returns numpy arrays; AC vectors are complex. `pspice=True` sets `ngbehavior=ps` for PSpice vendor models (§4). `margins(f, T)` gives crossover, phase margin and gain margin of a loop gain.
+- `spice.py`: `run()` writes the netlist and a `.control` block, runs `ngspice -b` in `work/<name>/` and returns numpy arrays. It raises on a non-zero exit, or on an aborted analysis or error line in `run.log`: ngspice can write part of a transient and still exit 0; AC vectors are complex. `pspice=True` sets `ngbehavior=ps` for PSpice vendor models (§4). `margins(f, T)` gives crossover, phase margin and gain margin of a loop gain.
 
 ## 3. Workflow
 
