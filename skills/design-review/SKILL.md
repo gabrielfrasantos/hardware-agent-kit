@@ -52,7 +52,7 @@ python3 scripts/review.py <project dir | .kicad_pro> --voltage VBAT=12.6 --volta
 | Step | Tool | Needs |
 |---|---|---|
 | schematic | `checks.py` (§3) on the design model | a board (pin types from the board or the schematic's symbols), or a netlist |
-| erc | KiCad ERC | `kicad-cli`, schematic |
+| erc | KiCad ERC, on a project copy: a connection check the project set to ignore or warning goes back to KiCad's default, and its exclusions are removed (`pcb_rules.ERC_SAFETY`, as `check` does for DRC). A NOTE lists what was restored | `kicad-cli`, schematic |
 | library | `schematic-capture/library_check.py`: symbol pins vs footprint pads, BOM fields | board and schematic |
 | rules | `pcb-design-rules/pcb_rules.py check`: shorts, clearance, fab floor, geometry, copper; KiCad DRC with `kicad-cli` | board |
 | netclasses | `pcb-copper/netclasses.py check` | board |

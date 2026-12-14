@@ -37,7 +37,7 @@ import sys
 
 import numpy as np
 from shapely import affinity
-from shapely.geometry import Point, Polygon
+from shapely.geometry import Point
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -58,8 +58,8 @@ class Layout:
         self.path = path
         self.board = G.Board(path)
         self.plane = R.Board(text=self.board.text).zone_nets | set(plane)
-        outline = Polygon(self.board.outline) if len(self.board.outline) >= 3 else None
-        self.inner = outline.buffer(-edge_mm) if outline is not None else None
+        shape = self.board.shape             # holes and cut-outs removed: a part is kept out of them too
+        self.inner = shape.buffer(-edge_mm) if shape is not None else None
         self.keepouts = self.board.keepouts
         self.parts = []
         for f in self.board.footprints:
@@ -463,9 +463,10 @@ def cmd_render(a):
     import matplotlib.pyplot as plt
     lay = Layout(a.board, plane=plane_nets(a))
     fig, ax = plt.subplots(figsize=(10, 10))
-    if lay.board.outline:
-        xs, ys = zip(*(lay.board.outline + lay.board.outline[:1]))
-        ax.plot(xs, ys, color="black", lw=1.2)
+    shape = lay.board.shape
+    for poly in getattr(shape, "geoms", [shape] if shape is not None else []):
+        for ring in [poly.exterior, *poly.interiors]:
+            ax.plot(*ring.xy, color="black", lw=1.2)
     for sides, ko in lay.keepouts:
         if a.side in sides:
             ax.fill(*ko.exterior.xy, color="red", alpha=0.12, lw=0)

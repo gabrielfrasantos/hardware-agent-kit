@@ -85,7 +85,7 @@ def render_pdf(cli: str, kind: str, src: Path, out_pdf: Path,
     if kind == "pcb":
         args = ["pcb", "export", "pdf", "-o", str(out_pdf),
                 "--layers", ",".join(layers or []),
-                "--mode-single", "--scale", "1", str(src)]
+                "--mode-single", "--scale", "1", "--check-zones", str(src)]
     else:
         args = ["sch", "export", "pdf", "-o", str(out_pdf), str(src)]
     res = subprocess.run([cli] + args, capture_output=True, text=True)

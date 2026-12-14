@@ -436,21 +436,126 @@ def _percentile(vals, q):
     return v[min(len(v) - 1, int(round(q / 100.0 * (len(v) - 1))))]
 
 
-def _arc_chords(a, n=8):
-    """Split an arc track into n straight chords (enough for clearance checks)."""
-    (x1, y1), (xm, ym), (x2, y2) = (a["x1"], a["y1"]), (a["xm"], a["ym"]), (a["x2"], a["y2"])
+ARC_TOL = 0.001   # mm: the largest gap between an arc and the chords that stand in for it
+
+
+def arc_points(a, m, b, tol=ARC_TOL):
+    """Points along the arc from a through m to b. The chords stay within tol of the arc, so a check on them misses
+    at most tol of copper or outline (a fixed 8 chords missed 0.1 mm on a 5 mm radius)."""
+    (x1, y1), (xm, ym), (x2, y2) = a, m, b
     d = 2 * (x1 * (ym - y2) + xm * (y2 - y1) + x2 * (y1 - ym))
     if abs(d) < 1e-12:
-        return [(x1, y1, x2, y2)]
+        return [a, b]
     ux = ((x1 ** 2 + y1 ** 2) * (ym - y2) + (xm ** 2 + ym ** 2) * (y2 - y1) + (x2 ** 2 + y2 ** 2) * (y1 - ym)) / d
     uy = ((x1 ** 2 + y1 ** 2) * (x2 - xm) + (xm ** 2 + ym ** 2) * (x1 - x2) + (x2 ** 2 + y2 ** 2) * (xm - x1)) / d
-    R = math.hypot(x1 - ux, y1 - uy)
-    t1, tm, t2 = (math.atan2(y - uy, x - ux) for x, y in ((x1, y1), (xm, ym), (x2, y2)))
+    r = math.hypot(x1 - ux, y1 - uy)
+    t1, tm, t2 = (math.atan2(y - uy, x - ux) for x, y in (a, m, b))
     sweep = (t2 - t1) % (2 * math.pi)
     if (tm - t1) % (2 * math.pi) > sweep:      # mid point not on the counter-clockwise path: go the other way
         sweep -= 2 * math.pi
-    pts = [(ux + R * math.cos(t1 + sweep * i / n), uy + R * math.sin(t1 + sweep * i / n)) for i in range(n + 1)]
-    return [(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]) for i in range(n)]
+    step = 2 * math.acos(1 - tol / r) if r > tol else math.pi
+    n = min(720, max(2, math.ceil(abs(sweep) / step)))
+    return [(ux + r * math.cos(t1 + sweep * i / n), uy + r * math.sin(t1 + sweep * i / n)) for i in range(n + 1)]
+
+
+def circle_points(cx, cy, r, tol=ARC_TOL):
+    """A closed ring of points on a circle (first point repeated at the end), chords within tol."""
+    n = min(720, max(8, math.ceil(2 * math.pi / (2 * math.acos(1 - tol / r))))) if r > tol else 8
+    return [(cx + r * math.cos(2 * math.pi * i / n), cy + r * math.sin(2 * math.pi * i / n)) for i in range(n + 1)]
+
+
+def _arc_chords(a):
+    """Split an arc track into straight chords within ARC_TOL of it."""
+    pts = arc_points((a["x1"], a["y1"]), (a["xm"], a["ym"]), (a["x2"], a["y2"]))
+    return [(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]) for i in range(len(pts) - 1)]
+
+
+# ----------------------------------------------------------------------------------------------- outline
+def _xy(node):
+    return float(node[1]), float(node[2])
+
+
+def _drawing(g):
+    """Points of one gr_/fp_ drawing in its own frame. Closed shapes repeat their first point at the end."""
+    kind = str(g[0]).split("_", 1)[-1]
+    if kind == "line":
+        return [_xy(child(g, "start")), _xy(child(g, "end"))]
+    if kind == "arc":
+        return arc_points(*(_xy(child(g, k)) for k in ("start", "mid", "end")))
+    if kind == "rect":
+        (x1, y1), (x2, y2) = _xy(child(g, "start")), _xy(child(g, "end"))
+        return [(x1, y1), (x2, y1), (x2, y2), (x1, y2), (x1, y1)]
+    if kind == "circle":
+        (cx, cy), (ex, ey) = _xy(child(g, "center")), _xy(child(g, "end"))
+        return circle_points(cx, cy, math.hypot(ex - cx, ey - cy))
+    if kind == "poly":
+        pts = []
+        for q in (child(g, "pts") or [])[1:]:
+            if q[0] == "xy":
+                pts.append(_xy(q))
+            elif q[0] == "arc":
+                pts += arc_points(*(_xy(child(q, k)) for k in ("start", "mid", "end")))
+        return pts + pts[:1] if len(pts) >= 3 else []
+    return []
+
+
+def edge_cuts(root):
+    """Edge.Cuts drawings as point chains in board coordinates: the board's own drawings and those inside
+    footprints (a connector's cut-out, a mounting slot). Arcs and circles become chords within ARC_TOL."""
+    out = []
+    for g in root:
+        if isinstance(g, list) and g and str(g[0]).startswith("gr_") and (child(g, "layer") or [0, ""])[1] == "Edge.Cuts":
+            out.append(_drawing(g))
+    for fp in children(root, "footprint"):
+        fx, fy, rot = footprint_place(fp)
+        c, s = math.cos(math.radians(rot)), math.sin(math.radians(rot))
+        for g in fp:
+            if isinstance(g, list) and g and str(g[0]).startswith("fp_") and \
+                    (child(g, "layer") or [0, ""])[1] == "Edge.Cuts":
+                out.append([(fx + x * c + y * s, fy - x * s + y * c) for x, y in _drawing(g)])
+    return [ch for ch in out if len(ch) >= 2]
+
+
+def outline_rings(root, tol=1e-3):
+    """([closed Edge.Cuts loops as [(x, y), ...]], number of loops left open). Drawings that meet end to end
+    within tol are joined, in any order and direction."""
+    rings, pending, left = [], [], 0
+    for ch in edge_cuts(root):
+        (rings if len(ch) >= 4 and math.dist(ch[0], ch[-1]) < tol else pending).append(ch)
+    while pending:
+        cur = pending.pop(0)
+        while math.dist(cur[0], cur[-1]) >= tol:
+            for i, ch in enumerate(pending):
+                if math.dist(cur[-1], ch[0]) < tol:
+                    cur = cur + ch[1:]
+                elif math.dist(cur[-1], ch[-1]) < tol:
+                    cur = cur + ch[-2::-1]
+                elif math.dist(cur[0], ch[-1]) < tol:
+                    cur = ch + cur[1:]
+                elif math.dist(cur[0], ch[0]) < tol:
+                    cur = ch[::-1] + cur[1:]
+                else:
+                    continue
+                pending.pop(i)
+                break
+            else:
+                break
+        if len(cur) >= 4 and math.dist(cur[0], cur[-1]) < tol:
+            rings.append(cur)
+        else:
+            left += 1
+    return [r[:-1] for r in rings], left
+
+
+def board_polygon(rings):
+    """The board as a shapely geometry: the loops filled even-odd, so a loop inside another (a hole, a slot, a
+    cut-out) is not board. None if there are no loops. Needs shapely (requirements.txt); only this function does."""
+    from shapely.geometry import Polygon
+    shape = None
+    for r in rings:
+        p = Polygon(r).buffer(0)
+        shape = p if shape is None else shape.symmetric_difference(p)
+    return shape
 
 
 def copper_check(board, limit):
@@ -459,9 +564,10 @@ def copper_check(board, limit):
     for s in board.segments:
         items.append((s["net"], {s["layer"]}, shape_seg(s["x1"], s["y1"], s["x2"], s["y2"], s["w"] / 2),
                       f"track {s['net']} {s['layer']}"))
-    for a in board.arcs:
-        for c in _arc_chords(a):
-            items.append((a["net"], {a["layer"]}, shape_seg(*c, a["w"] / 2), f"arc {a['net']} {a['layer']}"))
+    for a in board.arcs:                      # one item per arc, so a close arc is one finding, not one per chord
+        chords, r = _arc_chords(a), a["w"] / 2
+        shape = dict(segs=chords, poly=None, r=r, bbox=_bbox([c[:2] for c in chords] + [c[2:] for c in chords], r))
+        items.append((a["net"], {a["layer"]}, shape, f"arc {a['net']} {a['layer']}"))
     for v in board.vias:
         items.append((v["net"], v["layers"], shape_point(v["x"], v["y"], v["d"] / 2), f"via {v['net']}"))
     for p in board.pads:
@@ -701,10 +807,12 @@ def run_drc(cli, board, refill=True, parity=True, save=False):
 
 
 def project_copy(board):
-    """Copy the board, project, rules and schematic files to a temp dir; returns (tmpdir, board copy)."""
+    """Copy the project's KiCad files (board, project, rules, schematics, local symbol libraries and library tables)
+    to a temp dir; returns (tmpdir, copy of `board`). `board` may be a schematic: ERC uses the same copy."""
     src = os.path.dirname(os.path.abspath(board))
     tmp = tempfile.mkdtemp(prefix="pcb_rules_")
-    keep = ("*.kicad_pcb", "*.kicad_pro", "*.kicad_dru", "*.kicad_sch", "*.kicad_prl", "sym-lib-table", "fp-lib-table")
+    keep = ("*.kicad_pcb", "*.kicad_pro", "*.kicad_dru", "*.kicad_sch", "*.kicad_prl", "*.kicad_sym", "sym-lib-table",
+            "fp-lib-table")
     for root, dirs, files in os.walk(src):
         dirs[:] = [d for d in dirs if not d.endswith("-backups") and not d.startswith(".") and not d.endswith(".pretty")]
         for f in files:
@@ -732,6 +840,38 @@ def force_copper_safety(pro_path):
     with open(pro_path, "w") as f:
         json.dump(pj, f, indent=2)
     return len(excl) - len(kept)
+
+
+# ERC checks that find wrong connections. A project can set one to "ignore" (KiCad then does not report it at all)
+# or exclude its violations; force_erc_safety undoes both in a project copy. Names as KiCad 10 writes them.
+ERC_SAFETY = ["pin_not_connected", "power_pin_not_driven", "pin_to_pin", "no_connect_connected",
+              "no_connect_dangling", "duplicate_reference", "different_unit_net", "multiple_net_names",
+              "net_not_bus_member", "bus_to_net_conflict", "bus_to_bus_conflict", "unannotated", "missing_power_pin",
+              "missing_input_pin", "missing_bidi_pin", "missing_unit", "duplicate_sheet_names", "isolated_pin_label",
+              "label_dangling", "wire_dangling"]
+
+
+def force_erc_safety(pro_path):
+    """In a project copy: an ERC_SAFETY check the project set to ignore or warning goes back to KiCad's default
+    (its entry is removed; a raise to error is kept), and its exclusions are removed.
+    Returns (checks restored, exclusions removed)."""
+    if not os.path.exists(pro_path):
+        return [], 0
+    with open(pro_path) as f:
+        pj = json.load(f)
+    erc = pj.get("erc")
+    if not isinstance(erc, dict):
+        return [], 0
+    sev = erc.get("rule_severities") or {}
+    restored = sorted(k for k in ERC_SAFETY if sev.get(k) in ("ignore", "warning"))
+    for k in restored:
+        del sev[k]
+    excl = erc.get("erc_exclusions", []) or []
+    kept = [e for e in excl if (e if isinstance(e, str) else (e[0] if e else "")).split("|")[0] not in ERC_SAFETY]
+    erc["erc_exclusions"] = kept
+    with open(pro_path, "w") as f:
+        json.dump(pj, f, indent=2)
+    return restored, len(excl) - len(kept)
 
 
 def floor_rules(fab_min):

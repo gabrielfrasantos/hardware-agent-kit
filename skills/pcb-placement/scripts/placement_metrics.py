@@ -155,11 +155,11 @@ def measure(board, manifest=None):
             moved.append(ref)
 
     off = []
-    if board.outline:
+    if board.shape is not None:
         for f in board.footprints:
             if f["ref"] in anchors or not f["pads"]:
                 continue
-            if any(not G.inside(board.outline, p["x"], p["y"]) for p in f["pads"]):
+            if any(not board.on_board(p["x"], p["y"]) for p in f["pads"]):   # a pad in a hole or notch is off
                 off.append(f["ref"])
 
     signal = {n: pts for n, pts in nets_of(board).items() if not is_ground(n) and base(n) not in plane

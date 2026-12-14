@@ -208,7 +208,7 @@ def export_board_pdfs(cli: str) -> None:
         run(cli, ["pcb", "export", "pdf",
                   "-o", str(STAGE_DIR / fname),
                   "--layers", ",".join(layers),
-                  "--mode-single", "--scale", "0",
+                  "--mode-single", "--scale", "0", "--check-zones",
                   str(PCB_FILE)],
             f"Board PDF: {fname}")
 
@@ -233,6 +233,7 @@ def export_gerbers(cli: str) -> None:
     run(cli, ["pcb", "export", "gerbers",
               "-o", str(GERBER_DIR) + os.sep,
               "--layers", ",".join(gerber_layers),
+              "--check-zones",               # refill stale zones: plot what check passed
               "--subtract-soldermask",
               "--use-drill-file-origin",
               str(PCB_FILE)],

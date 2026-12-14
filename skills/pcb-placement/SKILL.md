@@ -106,7 +106,7 @@ python3 scripts/sync.py hardware/board/board.kicad_pcb --check    # CI: exit 1 i
 
 | Metric | Meaning |
 |---|---|
-| `parts_off_board` | unlocked parts with a pad outside the outline (locked parts parked off the board are the owner's) |
+| `parts_off_board` | unlocked parts with a pad outside the outline or in a hole, slot or cut-out: every closed Edge.Cuts loop counts, also one drawn in a footprint, and a loop inside another is not board (locked parts parked off the board are the owner's) |
 | `overlaps` | courtyard pairs that overlap, real outlines (pairs of two locked parts are the owner's) |
 | `keepout_violations` | footprints in a rule area that forbids footprints |
 | `ratsnest_mm` | sum of the Manhattan MST of each signal net's pads |

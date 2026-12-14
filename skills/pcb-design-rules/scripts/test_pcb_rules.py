@@ -95,6 +95,17 @@ class Copper(unittest.TestCase):
         self.assertEqual((len(sh), len(gp)), (0, 1))
         self.assertAlmostEqual(gp[0]["gap"], 0.05, places=3)
 
+    def test_gap_to_an_arc_track_between_its_chords(self):
+        # A half-round arc track, radius 5, and a via 0.1 mm off its outer edge, half-way between two of the
+        # 8 chords the old check used. The chords sat 0.096 mm inside the arc there, so it read 0.196 mm and passed.
+        a = math.radians(-78.75)
+        rv = 5 + 0.125 + 0.1 + 0.3
+        arc = '(arc (start -5 0) (mid 0 -5) (end 5 0) (width 0.25) (layer "F.Cu") (net "A"))\n'
+        sh, gp = pcb_rules.copper_check(board(arc, via(round(rv * math.cos(a), 4), round(rv * math.sin(a), 4), "B")),
+                                        0.15)
+        self.assertEqual(len(sh), 0)
+        self.assertEqual(len(gp), 1)
+
     def test_same_net_and_other_layer_ignored(self):
         sh, gp = pcb_rules.copper_check(board(seg(0, 0, 10, 0, "A"), seg(5, -5, 5, 5, "A"),
                                               seg(0, 0.1, 10, 0.1, "B", "B.Cu")), 0.1)
@@ -202,6 +213,33 @@ class CheckWithoutKicad(unittest.TestCase):
         self.assertEqual(data["metrics"]["clearance_violations"], 1)
         self.assertTrue(any("clearance_violations" in f for f in data["failures"]), data["failures"])
         self.assertTrue(any("no fab known" in w for w in data["warnings"]), data["warnings"])
+
+
+class ErcSafety(unittest.TestCase):
+    def test_silenced_connection_checks_come_back(self):
+        import json
+        import tempfile
+        pro = os.path.join(tempfile.mkdtemp(), "p.kicad_pro")
+        settings = {"erc": {"rule_severities": {"pin_not_connected": "ignore", "pin_to_pin": "warning",
+                                                "unannotated": "error", "endpoint_off_grid": "ignore"},
+                            "erc_exclusions": ["pin_not_connected|1|2|u1|u2", "endpoint_off_grid|3|4|u3|u4",
+                                               ["wire_dangling|5|6|u5|u6", "a comment"]]}}
+        with open(pro, "w") as f:
+            json.dump(settings, f)
+        self.assertEqual(pcb_rules.force_erc_safety(pro), (["pin_not_connected", "pin_to_pin"], 2))
+        with open(pro) as f:
+            erc = json.load(f)["erc"]
+        # a raise to error and a check outside the list stay as the project set them
+        self.assertEqual(erc["rule_severities"], {"unannotated": "error", "endpoint_off_grid": "ignore"})
+        self.assertEqual(erc["erc_exclusions"], ["endpoint_off_grid|3|4|u3|u4"])
+
+    def test_project_without_erc_settings(self):
+        import tempfile
+        pro = os.path.join(tempfile.mkdtemp(), "p.kicad_pro")
+        with open(pro, "w") as f:
+            f.write("{}")
+        self.assertEqual(pcb_rules.force_erc_safety(pro), ([], 0))
+        self.assertEqual(pcb_rules.force_erc_safety(pro + ".missing"), ([], 0))
 
 
 if __name__ == "__main__":

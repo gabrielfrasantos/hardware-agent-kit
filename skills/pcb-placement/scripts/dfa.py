@@ -101,7 +101,7 @@ def parts_of(path):
                         rot=frot, locked=R.is_locked(fp), pads=ps,
                         smd=any(p["kind"] == "smd" for p in ps),
                         cls=package_class(str(fp[1]), len({p["num"] for p in ps if p["num"]}))))
-    return out, G.Board(text=text).outline
+    return out, G.Board(text=text).shape
 
 
 def decouples(cap, ic):
@@ -155,10 +155,19 @@ def brittle(f):
     return ref.startswith("C") and f["cls"] in CHIPS and not re.search(r"CP_|ELEC|TANTAL", lib)
 
 
-def edge_keepout(parts, outline, mm):
-    if len(outline) < 3:
+def _edge(shape):
+    """Every board edge: the outline and the edges of holes and cut-outs. Accepts a ring [(x, y)] too."""
+    if shape is None:
+        return None
+    if isinstance(shape, (list, tuple)):
+        return LineString(list(shape) + [shape[0]]) if len(shape) >= 3 else None
+    return shape.boundary
+
+
+def edge_keepout(parts, shape, mm):
+    edge = _edge(shape)
+    if edge is None:
         return []
-    edge = LineString(list(outline) + [outline[0]])
     out = []
     for f in parts:
         if f["pads"] and brittle(f):
@@ -168,8 +177,8 @@ def edge_keepout(parts, outline, mm):
     return out
 
 
-def fiducials(parts, outline, spec):
-    edge = LineString(list(outline) + [outline[0]]) if len(outline) >= 3 else None
+def fiducials(parts, shape, spec):
+    edge = _edge(shape)
     report = {}
     for side in ("F", "B"):
         if not any(f["smd"] and f["side"] == side and not FIDUCIAL.search(f["lib"]) for f in parts):
@@ -225,10 +234,10 @@ def project_override(path, prof):
 
 def check(path, profile_name="jlcpcb"):
     prof = project_override(path, load_profile(profile_name))
-    parts, outline = parts_of(path)
+    parts, shape = parts_of(path)
     sp, sp_ex = spacing(parts, prof["spacing_mm"])
-    ek = edge_keepout(parts, outline, prof["edge_keepout_mm"])
-    fd = fiducials(parts, outline, prof["fiducial"])
+    ek = edge_keepout(parts, shape, prof["edge_keepout_mm"])
+    fd = fiducials(parts, shape, prof["fiducial"])
     orient = orientation(parts)
     uncl = sorted(f["ref"] for f in parts if f["pads"] and f["smd"] and not f["cls"] and not FIDUCIAL.search(f["lib"]))
     m = dict(assembly_spacing=len(sp), edge_keepout=len(ek), fiducials_missing=sum(not v["ok"] for v in fd.values()),

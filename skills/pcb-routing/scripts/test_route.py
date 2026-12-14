@@ -124,6 +124,26 @@ class Dsn(unittest.TestCase):
         self.assertEqual(problems, ["J1: on the back side (not supported yet)"])
 
 
+class Outline(unittest.TestCase):
+    def test_hole_is_a_keepout_not_the_boundary(self):
+        # Before: an outline drawn with lines plus a mounting-hole circle exported the circle as the boundary.
+        path = project()
+        with open(path) as f:
+            t = f.read().replace('(gr_rect (start 0 0) (end 30 20) (layer "Edge.Cuts"))',
+                                 '(gr_line (start 0 0) (end 30 0) (layer "Edge.Cuts"))'
+                                 '(gr_line (start 30 0) (end 30 20) (layer "Edge.Cuts"))'
+                                 '(gr_line (start 30 20) (end 0 20) (layer "Edge.Cuts"))'
+                                 '(gr_line (start 0 20) (end 0 0) (layer "Edge.Cuts"))'
+                                 '(gr_circle (center 5 15) (end 7 15) (layer "Edge.Cuts"))')
+        with open(path, "w") as f:
+            f.write(t)
+        text, _ = RT.export_dsn(RT.Board(path))
+        boundary = next(l for l in text.splitlines() if "(boundary" in l)
+        self.assertIn("30000 -20000", boundary)
+        holes = [l for l in text.splitlines() if '(keepout "" (polygon' in l and "7000 -15000" in l]
+        self.assertEqual(len(holes), 2, "the hole is kept out on F.Cu and B.Cu")
+
+
 class Import(unittest.TestCase):
     def test_new_tracks_and_vias_only(self):
         path = project()
