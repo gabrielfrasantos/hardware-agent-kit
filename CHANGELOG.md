@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/gabrielfrasantos/hardware-agent-kit/compare/v0.5.0...v0.6.0) (2026-12-15)
+
+
+### Features
+
+* **hardware-project:** include quoted bare-PCB and shipping prices in jlc_cost ([#62](https://github.com/gabrielfrasantos/hardware-agent-kit/issues/62)) ([920d4d8](https://github.com/gabrielfrasantos/hardware-agent-kit/commit/920d4d8159178ce5a2500a849dea359ef8bd2e2b))
+
 ## [0.5.0](https://github.com/gabrielfrasantos/hardware-agent-kit/compare/v0.4.0...v0.5.0) (2026-12-14)
 
 
