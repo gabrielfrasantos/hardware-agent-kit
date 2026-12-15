@@ -134,6 +134,39 @@ class Cost(unittest.TestCase):
         self.assertEqual([x["lcsc"] for x in data["levers"]], ["C1"])
         self.assertIn("pay the loading fee", s.getvalue())
 
+    def test_quoted_pcb_and_shipping_are_in_the_total(self):
+        lines = self.lines(5)
+        bare = jlc_cost.order_cost(lines, 5, 5, 0, self.fees)
+        full = jlc_cost.order_cost(lines, 5, 5, 0, self.fees, pcb=4.10, shipping=6.50)
+        self.assertIsNone(bare["pcb"])
+        self.assertAlmostEqual(full["total"], bare["total"] + 4.10 + 6.50)
+        self.assertAlmostEqual(full["per_board"], full["total"] / 5)
+
+    def test_cli_quote_per_board_count(self):
+        d = tempfile.mkdtemp()
+        bom = write(d, "bom.csv", "lcsc,qty\nC25804,1\n")
+        out = pathlib.Path(d) / "cost.json"
+        with contextlib.redirect_stdout(io.StringIO()) as s:
+            code = jlc_cost.main([bom, "--smt-joints", "10", "--boards", "3,5", "--pcb-quote", "3=4.00,5=7.00",
+                                  "--shipping", "6.5", "--json", str(out)], find=find)
+        self.assertEqual(code, 0)
+        orders = json.loads(out.read_text())["orders"]
+        self.assertEqual([(o["pcb"], o["shipping"]) for o in orders], [(4.0, 6.5), (7.0, 6.5)])
+        self.assertNotIn("bare PCBs", s.getvalue())
+
+    def test_cli_says_what_the_total_leaves_out(self):
+        d = tempfile.mkdtemp()
+        bom = write(d, "bom.csv", "lcsc,qty\nC25804,1\n")
+        with contextlib.redirect_stdout(io.StringIO()) as s:
+            jlc_cost.main([bom, "--smt-joints", "10"], find=find)
+        self.assertIn("Not included: bare PCBs (give --pcb-quote), shipping (give --shipping)", s.getvalue())
+
+    def test_cli_rejects_a_quote_without_every_board_count(self):
+        d = tempfile.mkdtemp()
+        bom = write(d, "bom.csv", "lcsc,qty\nC25804,1\n")
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            jlc_cost.main([bom, "--smt-joints", "10", "--boards", "3,5", "--pcb-quote", "5=7"], find=find)
+
     def test_missing_part_fails(self):
         d = tempfile.mkdtemp()
         bom = write(d, "bom.csv", "lcsc,qty\nC404,1\n")
